@@ -1,2 +1,2 @@
-# 双列笔记（LiquidNote）
+# 双列笔记（DuoNote）
 
