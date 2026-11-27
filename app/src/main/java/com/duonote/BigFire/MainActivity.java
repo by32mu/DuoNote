@@ -1,4 +1,4 @@
-package com.jin.liquidnote;
+package com.duonote.BigFire;
 
 import android.animation.ValueAnimator;
 import android.app.Dialog;
@@ -59,6 +59,8 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
     private static final String KEY_RULE_FILL = "rule_fill";
     private static final String KEY_GRID = "grid_mode";
     private static final String KEY_SKIN = "skin";
+    /** 胶囊透明度：0 为实心，100 为完全透出背景。 */
+    private static final String KEY_DOCK_ALPHA = "dock_alpha";
     /** 皮肤：0 液态渐变、1 正常黑白（黑/白跟随系统深浅色）。 */
     private static final int SKIN_LIQUID = 0;
     private static final int SKIN_SOLID = 1;
@@ -131,6 +133,8 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
     private int fontSize = 17;
     private boolean ruleFill;
     private int skin;
+    /** 胶囊透明度 0–100，只影响胶囊底板，不影响图标与文字。 */
+    private int dockTransparency;
     private LiquidBackgroundView liquid;
     private int imeBottom;
     /** 导航栏 / 输入法取最大后的底部占用，供胶囊定位使用。 */
@@ -141,6 +145,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
         super.onCreate(savedInstanceState);
         uiPrefs = getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE);
         fontSize = uiPrefs.getInt(KEY_FONT, 17);
+        dockTransparency = uiPrefs.getInt(KEY_DOCK_ALPHA, 0);
         ruleFill = uiPrefs.getBoolean(KEY_RULE_FILL, false);
         gridMode = uiPrefs.getBoolean(KEY_GRID, false);
         skin = uiPrefs.getInt(KEY_SKIN, SKIN_LIQUID);
@@ -164,6 +169,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
         setupScreens();
         setupDock();
         setupFormatBar();
+        applyDockAlpha();
         setupBack();
 
         store.setListener(this::onStoreSaved);
@@ -534,6 +540,20 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
                 }
             }
         });
+    }
+
+    /** 胶囊透明度：只调底板，图标与文字保持不透明。 */
+    private void applyDockAlpha() {
+        float keep = (100 - dockTransparency) / 100f;
+        for (View v : new View[]{dock, formatBar, selectBar}) {
+            if (v == null) {
+                continue;
+            }
+            android.graphics.drawable.Drawable bg = v.getBackground();
+            if (bg != null) {
+                bg.mutate().setAlpha(Math.round(255 * keep));
+            }
+        }
     }
 
     private void startDockFloat() {
@@ -1562,6 +1582,28 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
                 uiPrefs.edit().putInt(KEY_FONT, fontSize).apply();
+            }
+        });
+
+        SeekBar dockSeek = view.findViewById(R.id.dlgDockAlpha);
+        TextView dockLabel = view.findViewById(R.id.dlgDockAlphaLabel);
+        dockSeek.setProgress(dockTransparency);
+        dockLabel.setText(dockTransparency + "%");
+        dockSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                dockTransparency = progress;
+                dockLabel.setText(progress + "%");
+                applyDockAlpha();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                uiPrefs.edit().putInt(KEY_DOCK_ALPHA, dockTransparency).apply();
             }
         });
 

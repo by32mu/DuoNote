@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.jin.liquidnote'
+    namespace 'com.duonote.BigFire'
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.jin.liquidnote"
+        applicationId "com.duonote.BigFire"
         minSdk 26
         targetSdk 34
         versionCode 1

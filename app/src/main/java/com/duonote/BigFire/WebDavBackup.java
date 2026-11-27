@@ -1,11 +1,10 @@
-package com.jin.liquidnote;
+package com.duonote.BigFire;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
-import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -178,7 +177,6 @@ public final class WebDavBackup {
                 ensureDir();
             } catch (Exception e) {
                 error = message(e);
-                Log.e("WebDav", "test failed", e);
             }
             final String err = error;
             main.post(() -> cb.onResult(err == null,
@@ -208,7 +206,6 @@ public final class WebDavBackup {
                 uploadTrash(trashCopy);
             } catch (Exception e) {
                 error = message(e);
-                Log.e("WebDav", "backup failed", e);
             }
             if (error == null) {
                 prefs.edit().putLong(KEY_LAST, System.currentTimeMillis()).apply();
@@ -416,7 +413,7 @@ public final class WebDavBackup {
             head.append("Host: ").append(u.getHost()).append("\r\n");
             head.append("Connection: close\r\n");
             head.append("Accept: */*\r\n");
-            head.append("User-Agent: LiquidNote/1.0\r\n");
+            head.append("User-Agent: DuoNote/1.0\r\n");
             if (!user().isEmpty()) {
                 String token = user() + ":" + pass();
                 head.append("Authorization: Basic ")
@@ -467,7 +464,6 @@ public final class WebDavBackup {
                 }
             }
             codeOut[0] = code;
-            Log.d("WebDav", method + " " + u.getFile() + " -> " + code);
 
             boolean chunked = false;
             long contentLength = -1;

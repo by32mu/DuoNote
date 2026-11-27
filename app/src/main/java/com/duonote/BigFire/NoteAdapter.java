@@ -1,4 +1,4 @@
-package com.jin.liquidnote;
+package com.duonote.BigFire;
 
 import android.view.LayoutInflater;
 import android.view.View;

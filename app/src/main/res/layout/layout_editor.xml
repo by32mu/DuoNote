@@ -105,7 +105,7 @@
                 android:clipToOutline="true"
                 android:elevation="6dp">
 
-                <com.jin.liquidnote.RuledEditText
+                <com.duonote.BigFire.RuledEditText
                     android:id="@+id/bodyLeft"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -146,7 +146,7 @@
                 android:elevation="6dp"
                 android:visibility="gone">
 
-                <com.jin.liquidnote.RuledEditText
+                <com.duonote.BigFire.RuledEditText
                     android:id="@+id/bodyRight"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"

@@ -1,4 +1,4 @@
-package com.jin.liquidnote;
+package com.duonote.BigFire;
 
 import android.content.Context;
 import android.graphics.Color;

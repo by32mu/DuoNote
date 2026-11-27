@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.jin.liquidnote.LiquidBackgroundView
+    <com.duonote.BigFire.LiquidBackgroundView
         android:id="@+id/liquid"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
