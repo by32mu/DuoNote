@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_top">#F8F6FF</color>
+    <color name="bg_bottom">#E9F3FE</color>
+
+    <color name="blob_violet">#A78BFA</color>
+    <color name="blob_blue">#7CC3FF</color>
+    <color name="blob_pink">#F5A8E8</color>
+    <color name="blob_mint">#7BE7D4</color>
+
+    <color name="text_primary">#191A21</color>
+    <color name="text_secondary">#606273</color>
+    <color name="text_hint">#9A9CAF</color>
+
+    <color name="glass_top">#B3FFFFFF</color>
+    <color name="glass_bottom">#5CFFFFFF</color>
+    <color name="glass_stroke">#8CFFFFFF</color>
+    <!-- 正文卡片描边：始终可见，文字滚到边缘也不会吞掉 -->
+    <color name="card_stroke">#26000000</color>
+
+    <color name="dock_top">#D9FFFFFF</color>
+    <color name="dock_bottom">#B3FFFFFF</color>
+    <color name="dock_stroke">#8CFFFFFF</color>
+
+    <color name="accent">#6C5CE7</color>
+    <color name="accent_2">#9B8CFF</color>
+    <color name="accent_soft">#2E6C5CE7</color>
+    <color name="divider">#336C5CE7</color>
+    <color name="field_solid">#F2F3F6</color>
+
+    <color name="chip_bg">#4DFFFFFF</color>
+    <color name="chip_text">#5A5C6E</color>
+
+    <!-- 液态皮肤弹窗：半透明玻璃，让液态背景透进来 -->
+    <color name="dialog_top">#D9FFFFFF</color>
+    <color name="dialog_bottom">#B8FFFFFF</color>
+    <color name="dialog_solid">#FDFDFE</color>
+    <color name="dialog_stroke">#1F000000</color>
+
+    <color name="rule_line">#266C5CE7</color>
+
+    <color name="icon">#3B3D4D</color>
+    <color name="icon_accent">#6C5CE7</color>
+    <color name="ripple">#226C5CE7</color>
+</resources>

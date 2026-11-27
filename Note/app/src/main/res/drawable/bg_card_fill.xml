@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 正文卡片底：玻璃渐变（不含描边），描边单独叠一层，滚动时文字不会吞掉边框 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="22dp" />
+    <gradient
+        android:angle="270"
+        android:startColor="@color/glass_top"
+        android:endColor="@color/glass_bottom" />
+</shape>

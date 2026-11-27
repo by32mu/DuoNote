@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 大写 A，暗示字号 -->
+    <path
+        android:pathData="M12,4.5 L19.5,19.5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M12,4.5 L4.5,19.5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M7.7,14.5 L16.3,14.5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+    <!-- 右下小双箭头，表示可调 -->
+    <path
+        android:pathData="M16.5,17 L18.5,15 L20.5,17"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M16.5,20.5 L18.5,22.5 L20.5,20.5"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FF000000"
+        android:fillColor="#00000000" />
+</vector>

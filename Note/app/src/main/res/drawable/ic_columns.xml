@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 双列图标：与撤销/恢复同一条蓝紫渐变，正常黑白皮肤下由代码统一染成单色 -->
+    <path
+        android:pathData="M4,6.5C4,5.67 4.67,5 5.5,5h4C10.33,5 11,5.67 11,6.5v11C11,18.33 10.33,19 9.5,19h-4C4.67,19 4,18.33 4,17.5zM13,6.5C13,5.67 13.67,5 14.5,5h4C19.33,5 20,5.67 20,6.5v11C20,18.33 19.33,19 18.5,19h-4C13.67,19 13,18.33 13,17.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="4"
+                android:endX="21"
+                android:endY="20"
+                android:startColor="#FF7CC3FF"
+                android:endColor="#FFA78BFA" />
+        </aapt:attr>
+    </path>
+</vector>

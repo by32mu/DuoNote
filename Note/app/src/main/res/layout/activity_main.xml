@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.jin.liquidnote.LiquidBackgroundView
+        android:id="@+id/liquid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/dockHost"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/dock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_dock"
+            android:elevation="14dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp">
+
+            <ImageButton
+                android:id="@+id/btnList"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="列表"
+                android:padding="12dp"
+                android:src="@drawable/ic_list"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnDockUndo"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="撤销"
+                android:padding="9dp"
+                android:scaleX="-1"
+                android:scaleY="-1"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_undo"
+                android:tint="@color/icon"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/btnColumns"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="双列"
+                android:padding="9dp"
+                android:src="@drawable/ic_columns"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnRead"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="阅读本笔记"
+                android:padding="9dp"
+                android:src="@drawable/ic_read"
+                android:tint="@color/icon"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/btnDockRedo"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="取消撤销"
+                android:padding="9dp"
+                android:rotation="180"
+                android:scaleX="-1"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_undo"
+                android:tint="@color/icon"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/btnNew"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:layout_marginHorizontal="3dp"
+                android:background="@drawable/bg_accent_circle"
+                android:contentDescription="@string/new_note"
+                android:elevation="4dp"
+                android:src="@drawable/ic_plus"
+                android:tint="#FFFFFFFF" />
+
+            <ImageButton
+                android:id="@+id/btnCloud"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="设置"
+                android:padding="12dp"
+                android:src="@drawable/ic_settings"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnMore"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="更多"
+                android:padding="12dp"
+                android:src="@drawable/ic_more"
+                android:tint="@color/icon" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/formatBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dock"
+            android:descendantFocusability="blocksDescendants"
+            android:elevation="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="3dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btnFmtSize"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="字号"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_size"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnBold"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="加粗"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_bold"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnItalic"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="斜体"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_italic"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnUnderline"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="下划线"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_underline"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnStrike"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="删除线"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_strike"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnIndent"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="缩进"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_indent"
+                android:tint="@color/icon" />
+
+            <ImageButton
+                android:id="@+id/btnBullet"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="1dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="项目符号"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:padding="9dp"
+                android:src="@drawable/ic_format_bullet"
+                android:tint="@color/icon" />
+
+            <LinearLayout
+                android:id="@+id/formatSizePanel"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/btnFmtDone"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="返回"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:padding="9dp"
+                    android:scaleX="-1"
+                    android:src="@drawable/ic_format_size"
+                    android:tint="@color/accent_2" />
+
+                <TextView
+                    android:id="@+id/sizeLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:minWidth="40dp"
+                    android:text="17sp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+
+                <SeekBar
+                    android:id="@+id/sizeSeek"
+                    android:layout_width="170dp"
+                    android:layout_height="42dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="4dp"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:max="18"
+                    android:minHeight="0dp"
+                    android:paddingVertical="0dp"
+                    android:progress="5" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/selectBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_dock"
+            android:elevation="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/selCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="76dp"
+                android:paddingHorizontal="10dp"
+                android:text="已选 0 项"
+                android:textColor="@color/text_secondary"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:id="@+id/selAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="14dp"
+                android:text="全选"
+                android:textColor="@color/accent"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/selDelete"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="14dp"
+                android:text="删除"
+                android:textColor="#E05252"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/selCancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="14dp"
+                android:text="取消"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

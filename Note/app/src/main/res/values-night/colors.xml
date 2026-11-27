@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_top">#0A0A12</color>
+    <color name="bg_bottom">#111426</color>
+
+    <color name="blob_violet">#7C3AED</color>
+    <color name="blob_blue">#1D4ED8</color>
+    <color name="blob_pink">#BE185D</color>
+    <color name="blob_mint">#0F766E</color>
+
+    <color name="text_primary">#F2F3F8</color>
+    <color name="text_secondary">#A2A4B8</color>
+    <color name="text_hint">#71738A</color>
+
+    <color name="glass_top">#1FFFFFFF</color>
+    <color name="glass_bottom">#0DFFFFFF</color>
+    <color name="glass_stroke">#29FFFFFF</color>
+    <color name="card_stroke">#3DFFFFFF</color>
+
+    <color name="dock_top">#26FFFFFF</color>
+    <color name="dock_bottom">#12FFFFFF</color>
+    <color name="dock_stroke">#33FFFFFF</color>
+
+    <color name="accent">#9B8CFF</color>
+    <color name="accent_2">#B9AEFF</color>
+    <color name="accent_soft">#339B8CFF</color>
+    <color name="divider">#4D9B8CFF</color>
+    <color name="field_solid">#23252D</color>
+
+    <color name="chip_bg">#1AFFFFFF</color>
+    <color name="chip_text">#B9BBD0</color>
+
+    <!-- 液态皮肤弹窗：深色半透明玻璃 -->
+    <color name="dialog_top">#CC151620</color>
+    <color name="dialog_bottom">#B80E0F18</color>
+    <color name="dialog_solid">#1B1C22</color>
+    <color name="dialog_stroke">#26FFFFFF</color>
+
+    <color name="rule_line">#33B9AEFF</color>
+
+    <color name="icon">#DCDDEE</color>
+    <color name="icon_accent">#B9AEFF</color>
+    <color name="ripple">#33B9AEFF</color>
+</resources>

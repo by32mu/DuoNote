@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">双列笔记</string>
+    <string name="list_title">笔记</string>
+    <string name="list_sub">实时保存·双列对照</string>
+    <string name="new_note">新建笔记</string>
+    <string name="empty_tip">还没有笔记\n点右下角「＋」开始记录</string>
+    <string name="title_hint">无标题</string>
+    <string name="body_hint">开始记录…</string>
+    <string name="draft_hint">对照稿（右栏）</string>
+    <string name="cloud_off">云端未连接</string>
+    <string name="view_mode">切换列表/宫格</string>
+    <string name="columns_toggle">切换双列</string>
+    <string name="saved_at">已保存 %s</string>
+    <string name="saving">保存中…</string>
+</resources>
