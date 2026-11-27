@@ -368,7 +368,7 @@ public class MainActivity extends AppCompatActivity implements NoteAdapter.Liste
         // 编辑页：胶囊漂浮在编辑框内部（贴底但往里收），列表页：屏幕底部居中
         p.setMarginStart(Ui.dp(this, inEditor ? 0 : 16));
         p.setMarginEnd(Ui.dp(this, inEditor ? 0 : 16));
-        p.bottomMargin = bottomInset + Ui.dp(this, inEditor ? 26 : 14);
+        p.bottomMargin = bottomInset + Ui.dp(this, inEditor ? 10 : 14);
         dockHost.setLayoutParams(p);
 
         if (columns != null) {
