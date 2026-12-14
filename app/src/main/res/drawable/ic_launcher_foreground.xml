@@ -3,20 +3,35 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- 笔记本 -->
     <path
-        android:fillColor="#F2FFFFFF"
-        android:pathData="M31,28h19a5,5 0 0 1 5,5v44a5,5 0 0 1 -5,5H31a5,5 0 0 1 -5,-5V33a5,5 0 0 1 5,-5z" />
+        android:fillColor="#F8FFFFFF"
+        android:pathData="M41.34375,34.3125H66.65625A4.78125,4.78125 0 0 1 71.4375,39.09375V71.71875A4.78125,4.78125 0 0 1 66.65625,76.5H41.34375A4.78125,4.78125 0 0 1 36.5625,71.71875V39.09375A4.78125,4.78125 0 0 1 41.34375,34.3125Z" />
+    <!-- 装订环 -->
     <path
-        android:fillColor="#F2FFFFFF"
-        android:pathData="M58,28h19a5,5 0 0 1 5,5v44a5,5 0 0 1 -5,5H58a5,5 0 0 1 -5,-5V33a5,5 0 0 1 5,-5z" />
-    <path
-        android:strokeColor="#6C5CE7"
-        android:strokeWidth="3.4"
+        android:strokeColor="#D9D2FF"
+        android:strokeWidth="1.96875"
         android:strokeLineCap="round"
-        android:pathData="M32,40h17 M32,49h17 M32,58h17 M32,67h11" />
+        android:pathData="M33.75,42.1875L39.375,42.1875M33.75,54L39.375,54M33.75,65.8125L39.375,65.8125" />
+    <!-- 双栏横线 -->
     <path
-        android:strokeColor="#6C5CE7"
-        android:strokeWidth="3.4"
+        android:strokeColor="#7C6CF0"
+        android:strokeWidth="2.25"
         android:strokeLineCap="round"
-        android:pathData="M59,40h17 M59,49h17 M59,58h17 M59,67h11" />
+        android:pathData="M43.875,47.8125L52.59375,47.8125M56.25,47.8125L64.96875,47.8125M43.875,54.28125L52.59375,54.28125M56.25,54.28125L64.96875,54.28125M43.875,60.75L52.59375,60.75M56.25,60.75L64.96875,60.75" />
+    <!-- 斜笔 -->
+    <group
+        android:pivotX="69.1875"
+        android:pivotY="69.75"
+        android:rotation="-42">
+        <path
+            android:fillColor="#FFD86B"
+            android:pathData="M-0.5625,-18.5625H0.5625A1.96875,1.96875 0 0 1 2.53125,-16.59375V3.09375A1.96875,1.96875 0 0 1 0.5625,5.0625H-0.5625A1.96875,1.96875 0 0 1 -2.53125,3.09375V-16.59375A1.96875,1.96875 0 0 1 -0.5625,-18.5625Z" />
+        <path
+            android:fillColor="#4A46D4"
+            android:pathData="M-1.96875,-3.65625H1.96875A0.5625,0.5625 0 0 1 2.53125,-3.09375V-2.25A0.5625,0.5625 0 0 1 1.96875,-1.6875H-1.96875A0.5625,0.5625 0 0 1 -2.53125,-2.25V-3.09375A0.5625,0.5625 0 0 1 -1.96875,-3.65625Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M-2.53125,5.0625L2.53125,5.0625L0,13.5Z" />
+    </group>
 </vector>

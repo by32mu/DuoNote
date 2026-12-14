@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 写作模式卡片：只复刻参考图的排版结构，配色与字体仍走双列笔记本现有一套 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="16dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:paddingHorizontal="4dp"
+    android:paddingTop="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/wrAvatarBox"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/ln_bg_accent_circle"
+            android:clipToOutline="true">
+
+            <TextView
+                android:id="@+id/wrAvatarText"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/wrAvatarPhoto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="头像"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/wrTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/wrTime"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/ln_text_hint"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/wrChevron"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="展开"
+            android:src="@drawable/ln_ic_chevron_down"
+            android:tint="@color/ln_text_hint" />
+
+        <ImageView
+            android:id="@+id/wrCheck"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="选择"
+            android:src="@drawable/ln_ic_check_off"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- 最小高度与上下内边距由 NoteAdapter 按字数动态设置，一两行时自动收缩 -->
+    <TextView
+        android:id="@+id/wrBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/ln_bg_glass_card"
+        android:lineSpacingExtra="6dp"
+        android:minHeight="0dp"
+        android:paddingHorizontal="22dp"
+        android:paddingVertical="22dp"
+        android:textColor="@color/text_primary"
+        android:textSize="14.5sp" />
+
+    <TextView
+        android:id="@+id/wrTag"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="4dp"
+        android:text="#双列笔记"
+        android:textColor="@color/ln_text_hint"
+        android:textSize="11sp" />
+</LinearLayout>

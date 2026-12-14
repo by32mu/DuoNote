@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <!-- 与参考版一致的紫色渐变（#9B8CFF → #6C5CE7） -->
+            <gradient
+                android:angle="315"
+                android:startColor="#9B8CFF"
+                android:endColor="#6C5CE7" />
+        </shape>
+    </item>
+</layer-list>

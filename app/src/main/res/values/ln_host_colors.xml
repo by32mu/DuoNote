@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 双列笔记本沿用搞机助手主色 -->
+    <color name="blue">#4E7CF6</color>
+    <color name="header_icon_black">#000000</color>
+</resources>

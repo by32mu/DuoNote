@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 液态删除：圆润的溶剂瓶造型，模糊掉生硬的垃圾桶线条 -->
+    <path
+        android:pathData="M6.4,8.3 L17.6,8.3 L16.7,18.8 A2.5,2.5 0 0 1 14.2,21.2 L9.8,21.2 A2.5,2.5 0 0 1 7.3,18.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="6"
+                android:startY="8"
+                android:endX="18"
+                android:endY="22"
+                android:startColor="#FFF5A8E8"
+                android:endColor="#FFA78BFA" />
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M4.8,6.2 L19.2,6.2"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="6"
+                android:endX="20"
+                android:endY="6"
+                android:startColor="#FFF5A8E8"
+                android:endColor="#FFA78BFA" />
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M9.8,6.2 V5.1 A1.6,1.6 0 0 1 11.4,3.5 L12.6,3.5 A1.6,1.6 0 0 1 14.2,5.1 V6.2"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="4"
+                android:startY="4"
+                android:endX="20"
+                android:endY="10"
+                android:startColor="#FFF5A8E8"
+                android:endColor="#FFA78BFA" />
+        </aapt:attr>
+    </path>
+
+    <!-- 内部两道柔光，像瓶中的液体 -->
+    <path
+        android:pathData="M10.4,11.4 L10.9,18.4 M13.6,11.4 L13.1,18.4"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeColor="#B3FFFFFF" />
+</vector>

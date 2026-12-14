@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ln_paper_bg">#121317</color>
+
+    <color name="ln_bg_top">#0A0A12</color>
+    <color name="ln_bg_bottom">#111426</color>
+
+    <color name="ln_blob_violet">#7C3AED</color>
+    <color name="ln_blob_blue">#1D4ED8</color>
+    <color name="ln_blob_pink">#BE185D</color>
+    <color name="ln_blob_mint">#0F766E</color>
+
+    <color name="ln_text_hint">#71738A</color>
+
+    <!-- 玻璃卡片用单一透明度：渐变在长屏上会出现明显的横向色带 -->
+    <color name="ln_glass_top">#1AFFFFFF</color>
+    <color name="ln_glass_bottom">#1AFFFFFF</color>
+    <color name="ln_glass_stroke">#29FFFFFF</color>
+    <color name="ln_card_stroke">#3DFFFFFF</color>
+    <!-- 悬浮顶栏：深色下用较高不透明度的深色，正文透出时若隐若现又不影响标题可读 -->
+    <color name="ln_glass_bar_top">#CC17181D</color>
+    <color name="ln_glass_bar_bottom">#D917181D</color>
+
+    <color name="ln_dock_top">#26FFFFFF</color>
+    <color name="ln_dock_bottom">#12FFFFFF</color>
+    <color name="ln_dock_stroke">#33FFFFFF</color>
+
+    <color name="ln_dock_solid_bg">#1FFFFFFF</color>
+    <color name="ln_dock_solid_stroke">#33FFFFFF</color>
+
+    <color name="ln_accent_2">#8FB0FA</color>
+    <color name="ln_accent_soft">#336D93F8</color>
+
+    <color name="ln_field_solid">#23252D</color>
+
+    <color name="ln_fab_bg">#3B465C</color>
+    <color name="ln_fab_icon">#E3E8F1</color>
+
+    <color name="ln_chip_bg">#1AFFFFFF</color>
+    <color name="ln_chip_text">#B9BBD0</color>
+
+    <!-- 液态皮肤弹窗：深色半透明玻璃 -->
+    <color name="ln_dialog_top">#CC151620</color>
+    <color name="ln_dialog_bottom">#B80E0F18</color>
+    <color name="ln_dialog_solid">#1B1C22</color>
+    <color name="ln_dialog_stroke">#26FFFFFF</color>
+
+    <color name="ln_rule_line">#336D93F8</color>
+    <color name="ln_ripple">#336D93F8</color>
+</resources>

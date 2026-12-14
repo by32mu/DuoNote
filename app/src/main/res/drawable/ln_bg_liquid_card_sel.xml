@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 液态皮肤·浅色列表卡片（选中）：参考版玻璃卡片 + 蓝色描边 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ln_ripple">
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="22dp" />
+                    <gradient
+                        android:angle="270"
+                        android:endColor="#5CFFFFFF"
+                        android:startColor="#B3FFFFFF" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="22dp" />
+                    <stroke
+                        android:width="1.5dp"
+                        android:color="@color/blue" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</ripple>
