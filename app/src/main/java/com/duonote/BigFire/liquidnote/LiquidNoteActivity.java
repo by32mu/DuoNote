@@ -13,12 +13,13 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;import android.net.Uri;
+import android.graphics.drawable.ColorDrawable;import android.graphics.drawable.Drawable;import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.Editable;
+import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.StrikethroughSpan;
 import android.text.style.UnderlineSpan;
@@ -45,6 +46,7 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -142,6 +144,21 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     /** 写作头像：选择照片与表情。 */
     private ActivityResultLauncher<String> avatarPicker;
     private String pendingAvatarId;
+    /** 正文内嵌图片：从相册选图或拍照，插入到发起时聚焦的输入框光标处。 */
+    private ActivityResultLauncher<String> imagePicker;
+    private ActivityResultLauncher<Uri> cameraTaker;
+    private File pendingCameraFile;
+    private RuledEditText lastBody;
+    private RuledEditText pendingImageBody;
+    private int pendingImageAt = -1;
+    /** 点击正文图片后弹出的编辑胶囊（仅涂鸦）。 */
+    private View imageBar;
+    private TextView btnEditPhoto, btnDoodle;
+    private RuledEditText imageTapBody;
+    private String imageTapName;
+    /** 相册选图（自定义贴纸）：系统相册选图的请求码与回传回调。 */
+    private static final int REQ_COLLAGE_PICK = 4201;
+    private PhotoEditorDialog.CollageResult pendingCollageResult;
     /** 写作模式：按参考图排版展示笔记列表，数据与交互仍沿用双列笔记。 */
     private boolean writingMode;
     private boolean writeSortDesc;
@@ -164,7 +181,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private EditText titleEt;
     private RuledEditText bodyLeft, bodyRight;
     private TextView editorMeta;
-    private ImageButton btnShare, btnDelete;
+    private ImageButton btnShare, btnAdd;
     private ImageButton btnDockUndo, btnDockRedo;
     /** 保存状态文案，显示在标题栏副标题末尾。 */
     private String savedLabel = "";
@@ -224,6 +241,30 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         avatarPicker = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
             if (uri != null) {
                 savePickedAvatar(uri);
+            }
+        });
+        imagePicker = registerForActivityResult(new ActivityResultContracts.GetMultipleContents(), uris -> {
+            if (uris != null && !uris.isEmpty()) {
+                insertPickedImages(uris, null);
+            } else {
+                pendingImageBody = null;
+                pendingImageAt = -1;
+            }
+        });
+        cameraTaker = registerForActivityResult(new ActivityResultContracts.TakePicture(), ok -> {
+            final File shot = pendingCameraFile;
+            pendingCameraFile = null;
+            if (ok && shot != null && shot.exists() && shot.length() > 0) {
+                ArrayList<Uri> one = new ArrayList<>();
+                one.add(Uri.fromFile(shot));
+                insertPickedImages(one, shot);
+            } else {
+                if (shot != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    shot.delete();
+                }
+                pendingImageBody = null;
+                pendingImageAt = -1;
             }
         });
         applyEdgeToEdgeInsets();
@@ -378,10 +419,23 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         });
         selDelete.setOnClickListener(v -> confirmBatchDelete());
         selCancel.setOnClickListener(v -> exitSelection());
+        imageBar = findViewById(R.id.imageBar);
+        btnEditPhoto = findViewById(R.id.btnEditPhoto);
+        btnDoodle = findViewById(R.id.btnDoodle);
+        btnEditPhoto.setOnClickListener(v -> {
+            if (imageTapName != null) {
+                openPhotoEditor(imageTapName);
+            }
+        });
+        btnDoodle.setOnClickListener(v -> {
+            if (imageTapName != null) {
+                openDoodleEditor(imageTapName);
+            }
+        });
         setupFormatBar();
     }
 
-    /** 右上角撤销/分享/删除图标：正常黑白皮肤下改成单色，液态保留彩色渐变。 */
+    /** 右上角分享/添加图标：正常黑白皮肤下改成单色，液态保留彩色渐变。 */
     private void applyHeaderIconSkin() {
         if (btnShare == null) {
             return;
@@ -390,7 +444,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 android.content.res.ColorStateList.valueOf(getColor(R.color.header_icon_black));
         android.content.res.ColorStateList tint = skin == SKIN_SOLID ? solidTint : null;
         btnShare.setImageTintList(tint);
-        btnDelete.setImageTintList(tint);
+        if (btnAdd != null) {
+            btnAdd.setImageTintList(tint);
+        }
         if (btnDockUndo != null) {
             btnDockUndo.setImageTintList(tint);
         }
@@ -458,6 +514,10 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             View inner = findViewById(R.id.content);
             if (inner != null) {
                 inner.setPadding(0, bars.top, 0, 0);
+            }
+            // 输入法弹起时确保文字编辑胶囊可见并随输入法一起上移
+            if (imeBottom > 0 && inEditor) {
+                showDockByScroll();
             }
             return insets;
         });
@@ -647,10 +707,40 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 shareNote(current);
             }
         });
-        btnDelete = editorScreen.findViewById(R.id.btnDelete);
-        btnDelete.setOnClickListener(v -> {
+        btnAdd = editorScreen.findViewById(R.id.btnAdd);
+        btnAdd.setOnClickListener(v -> {
+            if (inEditor && current != null) {
+                GlassMenu.showCompact(btnAdd, new String[]{"拍照", "图片"},
+                        new int[]{R.drawable.ln_ic_camera, R.drawable.ln_ic_gallery}, index -> {
+                    if (index == 0) {
+                        takePhotoForEditor();
+                    } else if (index == 1) {
+                        pickImageForEditor();
+                    }
+                });
+            }
+        });
+        btnAdd.setOnLongClickListener(v -> {
+            // 右上角留给「添加」；删除改为长按加号，列表长按卡片菜单里也能删
             if (inEditor && current != null) {
                 confirmDelete(current);
+                return true;
+            }
+            return false;
+        });
+        lastBody = bodyLeft;
+        bodyLeft.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                lastBody = bodyLeft;
+            } else {
+                hideImageCapsule();
+            }
+        });
+        bodyRight.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                lastBody = bodyRight;
+            } else {
+                hideImageCapsule();
             }
         });
         applyHeaderIconSkin();
@@ -666,6 +756,15 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 return;
             }
             if (formatBar != null && formatBar.getVisibility() == View.VISIBLE) {
+                return;
+            }
+            // 图片编辑胶囊显示期间不随正文滚动隐藏；输入法弹起导致的文本滚动也不会把它收走
+            if (imageBar != null && imageBar.getVisibility() == View.VISIBLE) {
+                return;
+            }
+            // 输入法弹起时文本胶囊要一直留在输入法上方，不能被正文滚动收起
+            if (lastImeBottom > 0) {
+                showDockByScroll();
                 return;
             }
             int dy = sy - oldSy;
@@ -697,6 +796,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 if (binding || current == null) {
                     return;
                 }
+                hideImageCapsule();
                 current.title = titleEt.getText().toString();
                 current.body = RichText.toStored(bodyLeft.getText());
                 current.draft = RichText.toStored(bodyRight.getText());
@@ -715,6 +815,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         bodyRight.addTextChangedListener(watcher);
         bodyLeft.setOnSelectionChangedListener((s, e) -> onEditorSelection(bodyLeft, s, e));
         bodyRight.setOnSelectionChangedListener((s, e) -> onEditorSelection(bodyRight, s, e));
+        RuledEditText.OnImageTapListener imageTap = (body, span) -> onEditorImageTap(body, span);
+        bodyLeft.setOnImageTapListener(imageTap);
+        bodyRight.setOnImageTapListener(imageTap);
 
         titleEt.setOnEditorActionListener((v, actionId, event) -> {
             bodyLeft.requestFocus();
@@ -2105,8 +2208,8 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         dual = dualMode || note.isDual();
         binding = true;
         titleEt.setText(note.title);
-        bodyLeft.setText(RichText.fromStored(note.body));
-        bodyRight.setText(RichText.fromStored(note.draft));
+        bodyLeft.setText(RichText.fromStored(this, note.body, imageTextWidth(dual)));
+        bodyRight.setText(RichText.fromStored(this, note.draft, imageTextWidth(dual)));
         binding = false;
         applyFontSize();
         savedLabel = getString(R.string.ln_saved_at, Ui.clock(note.updatedAt));
@@ -2150,14 +2253,377 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         switchScreen(listScreen, false);
     }
 
+    // ---------- 正文内嵌图片（笔记 / 创作共用） ----------
+
+    /** 内嵌图片显示宽度：按屏幕宽度与当前单 / 双列估算输入框内可用的文字宽度。 */
+    private int imageTextWidth(boolean twoColumns) {
+        int screen = getResources().getDisplayMetrics().widthPixels;
+        // 外层左右各 14dp；双列再加右栏左侧 16dp 间距，然后两栏平分
+        int avail = screen - Ui.dp(this, 14 * 2 + (twoColumns ? 16 : 0));
+        int column = twoColumns ? avail / 2 : avail;
+        // 输入框自身左右内边距 16dp + 8dp
+        return Math.max(Ui.dp(this, 100), column - Ui.dp(this, 24));
+    }
+
+    /** 选图 / 拍照前：记住当前光标所在的输入框与位置。 */
+    private boolean prepareImageTarget() {
+        if (reading || current == null) {
+            return false;
+        }
+        RuledEditText target;
+        if (dual && bodyRight.hasFocus()) {
+            target = bodyRight;
+        } else if (bodyLeft.hasFocus()) {
+            target = bodyLeft;
+        } else if (dual && lastBody == bodyRight) {
+            target = bodyRight;
+        } else {
+            target = bodyLeft;
+        }
+        if (!dual && target == bodyRight) {
+            target = bodyLeft;
+        }
+        pendingImageBody = target;
+        Editable ed = target.getText();
+        int sel = target.getSelectionStart();
+        pendingImageAt = (sel < 0 || ed == null) ? (ed == null ? 0 : ed.length()) : sel;
+        exitFormatMode();
+        return true;
+    }
+
+    /** 加号 →「图片」：去相册选图。 */
+    private void pickImageForEditor() {
+        if (!prepareImageTarget()) {
+            return;
+        }
+        imagePicker.launch("image/*");
+    }
+
+    /** 加号 →「拍照」：调用系统相机拍一张，先写到应用缓存里的临时文件。 */
+    private void takePhotoForEditor() {
+        if (!prepareImageTarget()) {
+            return;
+        }
+        try {
+            File dir = new File(getCacheDir(), "camera");
+            if (!dir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+            }
+            File shot = new File(dir, "shot_" + System.currentTimeMillis() + ".jpg");
+            Uri out = androidx.core.content.FileProvider.getUriForFile(
+                    this, getPackageName() + ".fileprovider", shot);
+            pendingCameraFile = shot;
+            cameraTaker.launch(out);
+        } catch (Throwable t) {
+            pendingCameraFile = null;
+            pendingImageBody = null;
+            pendingImageAt = -1;
+            Toast.makeText(this, "无法打开相机", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 相册选完 / 拍完：后台压缩存盘，回主线程把图片插到文本光标处。 */
+    private void insertPickedImages(final List<Uri> uris, final File tempFile) {
+        final RuledEditText body = pendingImageBody;
+        final int at = pendingImageAt;
+        pendingImageBody = null;
+        pendingImageAt = -1;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            final ArrayList<String> names = new ArrayList<>();
+            int failed = 0;
+            for (Uri uri : uris) {
+                try {
+                    names.add(NoteImages.saveFromUri(app, uri));
+                } catch (Throwable t) {
+                    failed++;
+                }
+            }
+            if (tempFile != null) {
+                //noinspection ResultOfMethodCallIgnored
+                tempFile.delete();
+            }
+            final int failCount = failed;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (names.isEmpty()) {
+                    Toast.makeText(this, "图片读取失败", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (current == null || !inEditor) {
+                    Toast.makeText(this, "笔记已关闭，图片未插入", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (reading) {
+                    setReading(false);
+                }
+                RuledEditText target = body;
+                if (target == null || (!dual && target == bodyRight)) {
+                    target = bodyLeft;
+                }
+                insertImageTokens(target, at, names);
+                Toast.makeText(this, failCount > 0
+                        ? "已插入 " + names.size() + " 张图片，" + failCount + " 张读取失败"
+                        : "已插入 " + names.size() + " 张图片", Toast.LENGTH_SHORT).show();
+            });
+        }, "image-insert").start();
+    }
+
+    /** 在文本 pos 处插入占位符并挂上图片 Span；图片自动独占一行。 */
+    private void insertImageTokens(RuledEditText body, int at, List<String> names) {
+        if (body == null) {
+            return;
+        }
+        Editable ed = body.getText();
+        if (ed == null) {
+            return;
+        }
+        int width = imageTextWidth(dual && !readingMerge);
+        int pos = at < 0 ? ed.length() : Math.min(at, ed.length());
+        // 插入过程中屏蔽 TextWatcher，等 Span 挂好后再统一落盘，避免把占位符存成普通字符
+        binding = true;
+        try {
+            for (String name : names) {
+                Drawable d = NoteImages.loadDrawable(this, name, width);
+                if (d == null) {
+                    continue;
+                }
+                int len = ed.length();
+                boolean needBefore = pos > 0 && ed.charAt(pos - 1) != '\n';
+                boolean needAfter = pos < len && ed.charAt(pos) != '\n';
+                if (needBefore) {
+                    ed.insert(pos, "\n");
+                    pos++;
+                }
+                ed.insert(pos, "\uFFFC");
+                ed.setSpan(new NoteImageSpan(d, name), pos, pos + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                pos++;
+                if (needAfter) {
+                    ed.insert(pos, "\n");
+                    pos++;
+                }
+            }
+        } finally {
+            binding = false;
+        }
+        lastBody = body;
+        body.requestFocus();
+        body.setSelection(pos);
+        final int scrollTo = pos;
+        body.post(() -> body.bringPointIntoView(scrollTo));
+        if (current != null) {
+            current.body = RichText.toStored(bodyLeft.getText());
+            current.draft = RichText.toStored(bodyRight.getText());
+            store.touch(current);
+            savedLabel = getString(R.string.ln_saving);
+            updateMeta();
+            bodyLeft.removeCallbacks(captureUndo);
+            bodyLeft.postDelayed(captureUndo, 700);
+        }
+    }
+
+    /** 点击正文图片：弹出只含「涂鸦」的编辑胶囊；点空白处收起。 */
+    private void onEditorImageTap(RuledEditText body, NoteImageSpan span) {
+        if (reading || span == null || current == null) {
+            hideImageCapsule();
+            return;
+        }
+        imageTapBody = body;
+        imageTapName = span.name();
+        exitFormatMode();
+        if (imageBar != null) {
+            // 胶囊宽度自适应内容（标识 + 文字紧凑排布，和照片编辑工具栏一致）；高度与文字编辑胶囊一致
+            if (dock != null) {
+                int dockH = dock.getHeight();
+                if (dockH <= 0) {
+                    int spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+                    dock.measure(spec, spec);
+                    dockH = dock.getMeasuredHeight();
+                }
+                ViewGroup.LayoutParams ilp = imageBar.getLayoutParams();
+                if (dockH > 0 && ilp != null && ilp.height != dockH) {
+                    ilp.height = dockH;
+                    imageBar.setLayoutParams(ilp);
+                }
+            }
+            // 之前可能因下滑隐藏了整个胶囊底托，这里先恢复底托，图片胶囊才能跟着输入法一起顶上来
+            dockHiddenByScroll = false;
+            dockHost.animate().cancel();
+            dockHost.setVisibility(View.VISIBLE);
+            dockHost.setAlpha(Math.max(0.2f, Math.min(1f, dockAlpha / 100f)));
+            if (dock != null) {
+                dock.setVisibility(View.GONE);
+            }
+            imageBar.setVisibility(View.VISIBLE);
+            imageBar.setAlpha(0f);
+            imageBar.animate().alpha(1f).setDuration(140).start();
+        }
+    }
+
+    /** 收起图片编辑胶囊，恢复底部胶囊。 */
+    private void hideImageCapsule() {
+        imageTapBody = null;
+        imageTapName = null;
+        if (imageBar != null && imageBar.getVisibility() == View.VISIBLE) {
+            imageBar.animate().cancel();
+            imageBar.setVisibility(View.GONE);
+            if (!formatMode && dock != null && !reading) {
+                dock.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+
+    /** 读取正文里的内嵌图片原图；失败返回 null。 */
+    private Bitmap loadInlineImage(String name) {
+        File f = NoteImages.file(this, name);
+        if (f == null || !f.exists()) {
+            return null;
+        }
+        try {
+            return BitmapFactory.decodeFile(f.getAbsolutePath());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 编辑胶囊 →「编辑」：照片编辑（移植自搞机助手：旋转 / 翻转 / 框选裁切 / 框选移除 / 撤销）。 */
+    private void openPhotoEditor(final String name) {
+        final Bitmap src = loadInlineImage(name);
+        if (src == null) {
+            Toast.makeText(this, "图片不存在或读取失败", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // 保留图片编辑胶囊（编辑 / 涂鸦），点「返回」退回时仍停留在该胶囊页
+        PhotoEditorDialog.show(this, src, skin,
+                result -> saveEditedImage(name, result, "已保存"), this::pickCollageImages);
+    }
+
+    /** 调起系统相册选图，把选中的图片 Uri 回传给照片编辑页（自定义贴纸）。 */
+    private void pickCollageImages(PhotoEditorDialog.CollageResult result) {
+        pendingCollageResult = result;
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(intent, "选择图片"), REQ_COLLAGE_PICK);
+        } catch (Throwable t) {
+            pendingCollageResult = null;
+            if (result != null) {
+                result.onCancel();
+            }
+            Toast.makeText(this, "无法打开相册", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_COLLAGE_PICK) {
+            return;
+        }
+        PhotoEditorDialog.CollageResult cb = pendingCollageResult;
+        pendingCollageResult = null;
+        if (cb == null) {
+            return;
+        }
+        if (resultCode != RESULT_OK || data == null) {
+            cb.onCancel();
+            return;
+        }
+        ArrayList<Uri> uris = new ArrayList<>();
+        android.content.ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri u = clip.getItemAt(i).getUri();
+                if (u != null) {
+                    uris.add(u);
+                }
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        cb.onImages(uris);
+    }
+
+    /** 编辑胶囊 →「涂鸦」：全屏手绘涂鸦。 */
+    private void openDoodleEditor(final String name) {
+        final Bitmap src = loadInlineImage(name);
+        if (src == null) {
+            Toast.makeText(this, "图片不存在或读取失败", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // 保留图片编辑胶囊（编辑 / 涂鸦），点「返回」退回时仍停留在该胶囊页
+        DoodleDialog.show(this, src, skin, result -> saveEditedImage(name, result, "涂鸦已保存"));
+    }
+
+    /** 编辑 / 涂鸦结果覆盖原图文件，并刷新正文里的图片显示。 */
+    private void saveEditedImage(final String name, final Bitmap result, final String doneText) {
+        new Thread(() -> {
+            boolean ok = true;
+            try {
+                NoteImages.overwrite(getApplicationContext(), name, result);
+            } catch (Throwable t) {
+                ok = false;
+            }
+            result.recycle();
+            final boolean done = ok;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (done) {
+                    refreshImageSpan(name);
+                    Toast.makeText(this, doneText, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }, "image-edit-save").start();
+    }
+
+    /** 涂鸦覆盖图片文件后，把正文里同名的 ImageSpan 换成新解码出来的图。 */
+    private void refreshImageSpan(String name) {
+        Drawable d = NoteImages.loadDrawable(this, name, imageTextWidth(dual && !readingMerge));
+        if (d == null) {
+            return;
+        }
+        for (RuledEditText body : new RuledEditText[]{bodyLeft, bodyRight}) {
+            Editable ed = body.getText();
+            if (ed == null) {
+                continue;
+            }
+            NoteImageSpan[] spans = ed.getSpans(0, ed.length(), NoteImageSpan.class);
+            boolean changed = false;
+            for (NoteImageSpan old : spans) {
+                if (name.equals(old.name())) {
+                    int s = ed.getSpanStart(old);
+                    int e = ed.getSpanEnd(old);
+                    ed.removeSpan(old);
+                    ed.setSpan(new NoteImageSpan(d, name), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                body.invalidate();
+                body.requestLayout();
+            }
+        }
+    }
+
     private void setDual(boolean enabled) {
         if (!enabled && dual) {
-            // 退出双列时，右栏内容接到左栏最底部，合并成单列（保留各自格式）
+            // 退出双列时，右栏内容接到左栏最底部，合并成单列（保留各自格式与图片）
             String rightStored = RichText.toStored(bodyRight.getText());
-            if (!RichText.toPlain(rightStored).trim().isEmpty()) {
+            if (RichText.hasContent(rightStored)) {
                 String leftStored = RichText.toStored(bodyLeft.getText());
+                int w = imageTextWidth(false);
                 CharSequence merged = RichText.merge(
-                        RichText.fromStored(leftStored), RichText.fromStored(rightStored));
+                        RichText.fromStored(this, leftStored, w),
+                        RichText.fromStored(this, rightStored, w));
                 if (current != null) {
                     // 持久化快照：退出应用/重开笔记后仍能还原（只要左栏没被改动）
                     saveMergeSnapshot(current.id, leftStored, rightStored, RichText.toStored(merged));
@@ -2172,8 +2638,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             String[] snap = loadMergeSnapshot(current.id);
             if (snap != null) {
                 if (RichText.toStored(bodyLeft.getText()).equals(snap[2])) {
-                    bodyLeft.setText(RichText.fromStored(snap[0]));
-                    bodyRight.setText(RichText.fromStored(snap[1]));
+                    int w = imageTextWidth(true);
+                    bodyLeft.setText(RichText.fromStored(this, snap[0], w));
+                    bodyRight.setText(RichText.fromStored(this, snap[1], w));
                     bodyLeft.setSelection(bodyLeft.getText().length());
                     bodyRight.setSelection(bodyRight.getText().length());
                 }
@@ -2247,6 +2714,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         reading = on;
         if (on) {
             exitFormatMode();
+            hideImageCapsule();
             // 阅读时隐藏底部胶囊，正文铺满底部
             dockHost.setVisibility(View.GONE);
             // 阅读时整个标题栏隐藏，正文框上移到标题栏最上沿
@@ -2272,17 +2740,11 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 readingRightText = RichText.toStored(bodyRight.getText());
                 readingMerge = true;
                 binding = true;
-                String rightPlain = RichText.toPlain(readingRightText);
-                if (!rightPlain.trim().isEmpty()) {
-                    String left = RichText.toPlain(readingLeftText);
-                    String merged;
-                    if (left.trim().isEmpty()) {
-                        merged = rightPlain;
-                    } else if (left.endsWith("\n")) {
-                        merged = left + rightPlain;
-                    } else {
-                        merged = left + "\n" + rightPlain;
-                    }
+                if (RichText.hasContent(readingRightText)) {
+                    int w = imageTextWidth(false);
+                    CharSequence merged = RichText.merge(
+                            RichText.fromStored(this, readingLeftText, w),
+                            RichText.fromStored(this, readingRightText, w));
                     bodyLeft.setText(merged);
                 }
                 bodyRight.setText("");
@@ -2326,8 +2788,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         }
         readingMerge = false;
         binding = true;
-        bodyLeft.setText(RichText.fromStored(readingLeftText));
-        bodyRight.setText(RichText.fromStored(readingRightText));
+        int w = imageTextWidth(dual);
+        bodyLeft.setText(RichText.fromStored(this, readingLeftText, w));
+        bodyRight.setText(RichText.fromStored(this, readingRightText, w));
         binding = false;
         applyDualState();
     }
@@ -2399,8 +2862,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         restoringState = true;
         binding = true;
         titleEt.setText(s[0]);
-        bodyLeft.setText(RichText.fromStored(s[1]));
-        bodyRight.setText(RichText.fromStored(s[2]));
+        int w = imageTextWidth(dual);
+        bodyLeft.setText(RichText.fromStored(this, s[1], w));
+        bodyRight.setText(RichText.fromStored(this, s[2], w));
         binding = false;
         restoringState = false;
         current.title = s[0];
@@ -2512,9 +2976,10 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     }
 
     private void setDockMode(boolean editor) {
-        // 离开编辑器时收起文字格式栏
+        // 离开编辑器时收起文字格式栏与图片编辑胶囊
         if (!editor) {
             exitFormatMode();
+            hideImageCapsule();
         }
         // 编辑页胶囊：双列 / 阅读；列表页：加号(居中) / 双列 / 设置
         dockHost.setVisibility(View.VISIBLE);
@@ -2700,7 +3165,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             formatBar.setVisibility(View.GONE);
         }
         if (dock != null) {
-            dock.setVisibility(View.VISIBLE);
+            // 图片编辑胶囊显示时不把底部胶囊一起放出来，避免两个胶囊叠在一起
+            boolean imageEditing = imageBar != null && imageBar.getVisibility() == View.VISIBLE;
+            dock.setVisibility(imageEditing ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -3238,13 +3705,14 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 }));
     }
 
-    /** 备份到本地「下载/搞机双列笔记备份」目录：笔记与创作分开写进 zip。 */
+    /** 备份到本地「下载/双列笔记备份」目录：笔记与创作分开写进 zip。 */
     private void backupToLocal() {
         final List<NoteStore.Imported> notes = store.snapshot(0);
         final List<NoteStore.Imported> creations = store.snapshot(1);
-        final String subDir = "搞机双列笔记备份";
-        final String name = "搞机助手-双列笔记备份_"
-                + new java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.ROOT)
+        final File imagesDir = NoteImages.dir(this);
+        final String subDir = "双列笔记备份";
+        final String name = "双列笔记备份_"
+                + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.ROOT)
                 .format(new java.util.Date()) + ".zip";
         new Thread(() -> {
             String error = null;
@@ -3265,7 +3733,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                     if (out == null) {
                         throw new java.io.IOException("无法写入备份文件");
                     }
-                    writeZip(out, notes, creations);
+                    writeZip(out, notes, creations, imagesDir);
                 } else {
                     File dir = new File(Environment.getExternalStoragePublicDirectory(
                             Environment.DIRECTORY_DOWNLOADS), subDir);
@@ -3274,23 +3742,66 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                         dir.mkdirs();
                     }
                     File file = new File(dir, name);
-                    writeZip(new FileOutputStream(file), notes, creations);
+                    writeZip(new FileOutputStream(file), notes, creations, imagesDir);
                     where = file.getAbsolutePath();
                 }
             } catch (Exception e) {
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }
+            final String doneWhere = where;
+            final String doneError = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Toast.makeText(this,
+                        doneError == null ? "已备份到 " + doneWhere : "备份失败：" + doneError,
+                        Toast.LENGTH_LONG).show();
+            });
         }, "local-backup").start();
     }
 
     private static void writeZip(java.io.OutputStream raw, List<NoteStore.Imported> notes,
-                                 List<NoteStore.Imported> creations) throws Exception {
+                                 List<NoteStore.Imported> creations, File imagesDir) throws Exception {
         java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(
                 new java.io.BufferedOutputStream(raw));
         putZipDir(zip, "笔记/", notes);
         putZipDir(zip, "创作/", creations);
+        putZipImages(zip, notes, creations, imagesDir);
         zip.finish();
         zip.close();
+    }
+
+    /** 把正文里引用到的内嵌图片一并放进 zip 的「图片/」目录，保证备份自包含。 */
+    private static void putZipImages(java.util.zip.ZipOutputStream zip,
+                                     List<NoteStore.Imported> notes,
+                                     List<NoteStore.Imported> creations,
+                                     File imagesDir) throws Exception {
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        for (NoteStore.Imported n : notes) {
+            names.addAll(NoteImages.namesIn(n.content));
+        }
+        for (NoteStore.Imported n : creations) {
+            names.addAll(NoteImages.namesIn(n.content));
+        }
+        for (String name : names) {
+            if (name == null || !name.matches("[A-Za-z0-9_.-]+") || name.startsWith(".")) {
+                continue;
+            }
+            File f = new File(imagesDir, name);
+            if (!f.isFile()) {
+                continue;
+            }
+            zip.putNextEntry(new java.util.zip.ZipEntry("图片/" + name));
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                byte[] buf = new byte[8192];
+                int len;
+                while ((len = in.read(buf)) > 0) {
+                    zip.write(buf, 0, len);
+                }
+            }
+            zip.closeEntry();
+        }
     }
 
     /** zip 内单篇文件命名与云端备份保持一致，方便对照。 */

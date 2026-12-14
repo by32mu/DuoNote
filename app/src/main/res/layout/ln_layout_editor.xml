@@ -76,15 +76,15 @@
             android:src="@drawable/ln_ic_share" />
 
         <ImageButton
-            android:id="@+id/btnDelete"
+            android:id="@+id/btnAdd"
             android:layout_width="38dp"
             android:layout_height="38dp"
             android:layout_marginStart="2dp"
             android:background="@drawable/ln_bg_icon_orb"
-            android:contentDescription="删除"
+            android:contentDescription="添加图片"
             android:padding="9dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ln_ic_trash" />
+            android:src="@drawable/ln_ic_add" />
     </LinearLayout>
 
     <LinearLayout

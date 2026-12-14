@@ -6,12 +6,14 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.text.Editable;
 import android.text.Layout;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
 import android.widget.OverScroller;
 
@@ -29,6 +31,10 @@ public class RuledEditText extends AppCompatEditText {
         void onSelectionChanged(int selStart, int selEnd);
     }
 
+    /** 点在正文内嵌图片上：span 为命中的图片，点空白处时为 null。 */
+    public interface OnImageTapListener {
+        void onImageTap(RuledEditText view, NoteImageSpan span);
+    }
 
     /** 触发惯性滚动的最小手指速度（px/s）。 */
     private static final int MIN_FLING_VELOCITY = 900;
@@ -37,6 +43,11 @@ public class RuledEditText extends AppCompatEditText {
     private boolean ruled;
     private boolean fillEmpty = true;
     private OnSelectionChangedListener selListener;
+    private OnImageTapListener imageTapListener;
+    private float tapDownX;
+    private float tapDownY;
+    private boolean tapCandidate;
+    private int touchSlop;
     private float cornerRadius;
 
     /** 只读滚动模式：接管触摸，手势拖动 + 松手惯性滚动。 */
@@ -104,6 +115,10 @@ public class RuledEditText extends AppCompatEditText {
         this.selListener = l;
     }
 
+    public void setOnImageTapListener(OnImageTapListener l) {
+        this.imageTapListener = l;
+    }
+
 
     @Override
     protected void onSelectionChanged(int selStart, int selEnd) {
@@ -126,7 +141,27 @@ public class RuledEditText extends AppCompatEditText {
         if (!scrollOnly) {
             // 编辑态：保留原有的光标/选词处理，仅在抬手时补一次惯性滚动
             trackFling(event);
-            return super.onTouchEvent(event);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                tapDownX = event.getX();
+                tapDownY = event.getY();
+                tapCandidate = imageTapListener != null;
+            }
+            boolean handled = super.onTouchEvent(event);
+            if (action == MotionEvent.ACTION_UP && tapCandidate && imageTapListener != null) {
+                tapCandidate = false;
+                float dx = event.getX() - tapDownX;
+                float dy = event.getY() - tapDownY;
+                if (touchSlop <= 0) {
+                    touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                }
+                if (dx * dx + dy * dy <= touchSlop * touchSlop) {
+                    imageTapListener.onImageTap(this, findImageAt(event.getX(), event.getY()));
+                }
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                tapCandidate = false;
+            }
+            return handled;
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -170,6 +205,40 @@ public class RuledEditText extends AppCompatEditText {
             default:
                 return true;
         }
+    }
+
+    /** 按触摸点找命中的内嵌图片；只在图片自身的行高与横向范围内才算命中。 */
+    private NoteImageSpan findImageAt(float x, float y) {
+        Editable text = getText();
+        Layout layout = getLayout();
+        if (text == null || layout == null) {
+            return null;
+        }
+        // 触摸坐标 → 布局内容坐标（TextView 绘制时平移了内边距）
+        float lx = x + getScrollX() - getCompoundPaddingLeft();
+        float ly = y + getScrollY() - getExtendedPaddingTop();
+        NoteImageSpan[] spans = text.getSpans(0, text.length(), NoteImageSpan.class);
+        for (NoteImageSpan span : spans) {
+            int s = text.getSpanStart(span);
+            int e = text.getSpanEnd(span);
+            if (s < 0 || e <= s) {
+                continue;
+            }
+            int line = layout.getLineForOffset(s);
+            if (ly < layout.getLineTop(line) || ly > layout.getLineBottom(line)) {
+                continue;
+            }
+            float left = layout.getPrimaryHorizontal(s);
+            float right = layout.getPrimaryHorizontal(e);
+            if (right <= left) {
+                // 段落末尾等情况下取图片实际绘制宽度兜底
+                right = left + span.getDrawable().getBounds().width();
+            }
+            if (lx >= left && lx <= right) {
+                return span;
+            }
+        }
+        return null;
     }
 
     /** 编辑态下跟踪抬手速度；父类仍照常处理拖动与选词。 */
@@ -259,7 +328,10 @@ public class RuledEditText extends AppCompatEditText {
         if (count <= 0) {
             return;
         }
-        int spacing = layout.getLineBottom(0) - layout.getLineTop(0);
+        // 横线间距按正常文字行高算，不能用第 0 行：行首插入图片后那一行会变得很高
+        Paint.FontMetricsInt fm = getPaint().getFontMetricsInt();
+        int spacing = fm.descent - fm.ascent
+                + Math.round(getLineSpacingExtra() * getLineSpacingMultiplier());
         if (spacing <= 0) {
             return;
         }

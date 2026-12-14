@@ -6,7 +6,7 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- 液态回车箭头：圆润的流体弧线 + 渐变，替代方正的旧图标 -->
+    <!-- 液态回旋箭头：圆润的流体弧线 + 渐变 -->
     <path
         android:pathData="M12,4.4 A7.6,7.6 0 1 0 19.6,12"
         android:strokeWidth="2.4"
