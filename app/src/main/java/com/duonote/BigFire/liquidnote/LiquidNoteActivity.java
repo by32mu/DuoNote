@@ -19,6 +19,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.Editable;
+import android.text.Layout;
 import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.StrikethroughSpan;
@@ -129,6 +130,16 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private View searchResultBar;
     private TextView searchCount, btnSearchPrev, btnSearchNext;
     private int searchIndex;
+    /** 编辑页内查找：右上角搜索图标、搜索面板、关键词计数与「上一个 / 下一个」。 */
+    private ImageButton btnEditorSearch;
+    private View editorSearchPanel;
+    private EditText editorSearchEt;
+    private TextView editorSearchCount, btnEditorSearchPrev, btnEditorSearchNext;
+    private final List<EditorMatch> editorMatches = new ArrayList<>();
+    private int editorMatchIndex;
+    private SearchHighlightSpan editorCurrentSpan;
+    private static final int EDITOR_HL_BG = 0x554E7CF6;
+    private static final int EDITOR_HL_CURRENT = 0xAAFFB74D;
 
     private View listScreen, editorScreen;
     private RecyclerView noteList;
@@ -453,6 +464,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (btnAdd != null) {
             btnAdd.setImageTintList(tint);
         }
+        if (btnEditorSearch != null) {
+            btnEditorSearch.setImageTintList(tint);
+        }
         if (btnDockUndo != null) {
             btnDockUndo.setImageTintList(tint);
         }
@@ -757,6 +771,44 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             }
             return false;
         });
+        // 编辑页内查找：右上角搜索图标（加号左边）展开面板
+        btnEditorSearch = editorScreen.findViewById(R.id.btnEditorSearch);
+        editorSearchPanel = editorScreen.findViewById(R.id.editorSearchPanel);
+        editorSearchEt = editorScreen.findViewById(R.id.editorSearchEt);
+        editorSearchCount = editorScreen.findViewById(R.id.editorSearchCount);
+        btnEditorSearchPrev = editorScreen.findViewById(R.id.btnEditorSearchPrev);
+        btnEditorSearchNext = editorScreen.findViewById(R.id.btnEditorSearchNext);
+        btnEditorSearch.setOnClickListener(v -> {
+            if (isEditorSearchOpen()) {
+                closeEditorSearch();
+            } else {
+                openEditorSearch();
+            }
+        });
+        btnEditorSearchPrev.setOnClickListener(v -> jumpEditorMatch(-1));
+        btnEditorSearchNext.setOnClickListener(v -> jumpEditorMatch(1));
+        editorSearchEt.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                editorMatchIndex = 0;
+                applyEditorSearch();
+            }
+        });
+        editorSearchEt.setOnEditorActionListener((v, actionId, event) -> {
+            if (editorMatches.isEmpty()) {
+                return false;
+            }
+            jumpEditorMatch(1);
+            return true;
+        });
         lastBody = bodyLeft;
         bodyLeft.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
@@ -836,6 +888,11 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                     // 停顿 700ms 记一次可撤销状态，避免逐字堆积
                     bodyLeft.removeCallbacks(captureUndo);
                     bodyLeft.postDelayed(captureUndo, 700);
+                }
+                // 正在查找时，文字一改就重新标注命中
+                if (isEditorSearchOpen()) {
+                    editorMatchIndex = 0;
+                    applyEditorSearch();
                 }
             }
         };
@@ -1088,6 +1145,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             public void handleOnBackPressed() {
                 if (selecting) {
                     exitSelection();
+                } else if (inEditor && isEditorSearchOpen()) {
+                    // 编辑页查找中：先收起查找面板，再按一次才离开笔记
+                    closeEditorSearch();
                 } else if (inEditor) {
                     if (reading) {
                         // 阅读中先退回可编辑状态，再返回才离开笔记
@@ -2331,6 +2391,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             exitSelection();
         }
         exitFormatMode();
+        closeEditorSearch();
         current = note;
         // 打开笔记时校验合并快照：正文已不是合并结果（改过）就丢弃，避免错误还原
         String[] snap = loadMergeSnapshot(note.id);
@@ -2362,6 +2423,8 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     }
 
     private void closeEditor() {
+        // 关掉编辑页查找高亮，避免高亮 span 留在正文里
+        closeEditorSearch();
         // 阅读中直接离开时，先恢复胶囊与正文布局，避免列表页缺失底部栏
         if (reading) {
             setReading(false);
@@ -2795,6 +2858,10 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             bodyLeft.requestFocus();
             bodyLeft.setSelection(bodyLeft.getText().length());
         }
+        if (isEditorSearchOpen()) {
+            editorMatchIndex = 0;
+            applyEditorSearch();
+        }
     }
 
     private void applyDualState() {
@@ -2817,6 +2884,244 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         String mode = readingMerge ? "单列阅读" : (dual ? "双列对照" : "单列");
         String meta = mode + " · " + chars + " 字";
         editorMeta.setText(savedLabel.isEmpty() ? meta : meta + " · " + savedLabel);
+    }
+
+    // ---------- 编辑页内查找 ----------
+
+    private boolean isEditorSearchOpen() {
+        return editorSearchPanel != null && editorSearchPanel.getVisibility() == View.VISIBLE;
+    }
+
+    private void openEditorSearch() {
+        if (editorSearchPanel == null) {
+            return;
+        }
+        editorSearchPanel.setVisibility(View.VISIBLE);
+        // 搜索框展开时，右上角搜索标识变成叉号，再点一次取消搜索
+        btnEditorSearch.setImageResource(R.drawable.ln_ic_close_liquid);
+        editorSearchEt.requestFocus();
+        editorSearchEt.post(() -> {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(editorSearchEt, InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
+        editorMatchIndex = 0;
+        applyEditorSearch();
+    }
+
+    private void closeEditorSearch() {
+        clearEditorSearchSpans();
+        if (btnEditorSearch != null) {
+            btnEditorSearch.setImageResource(R.drawable.ln_ic_search_liquid);
+        }
+        if (editorSearchPanel != null) {
+            editorSearchPanel.setVisibility(View.GONE);
+        }
+        if (editorSearchEt != null) {
+            editorSearchEt.setText("");
+            editorSearchEt.clearFocus();
+        }
+        if (btnEditorSearchPrev != null) {
+            btnEditorSearchPrev.setAlpha(1f);
+        }
+        if (btnEditorSearchNext != null) {
+            btnEditorSearchNext.setAlpha(1f);
+        }
+    }
+
+    /** 参与查找的输入框：标题 + 左栏 +（双列可见时）右栏。 */
+    private List<EditText> visibleEditorFields() {
+        List<EditText> fields = new ArrayList<>();
+        if (titleEt != null) {
+            fields.add(titleEt);
+        }
+        if (bodyLeft != null) {
+            fields.add(bodyLeft);
+        }
+        if (bodyRight != null && rightWrap != null && rightWrap.getVisibility() == View.VISIBLE) {
+            fields.add(bodyRight);
+        }
+        return fields;
+    }
+
+    private void clearEditorSearchSpans() {
+        for (EditorMatch m : editorMatches) {
+            if (m.span != null) {
+                Editable ed = m.field.getText();
+                if (ed != null) {
+                    ed.removeSpan(m.span);
+                }
+            }
+        }
+        editorMatches.clear();
+        if (editorCurrentSpan != null) {
+            for (EditText f : new EditText[]{titleEt, bodyLeft, bodyRight}) {
+                if (f == null) {
+                    continue;
+                }
+                Editable ed = f.getText();
+                if (ed != null) {
+                    ed.removeSpan(editorCurrentSpan);
+                }
+            }
+            editorCurrentSpan = null;
+        }
+    }
+
+    /** 在当前笔记里找关键词：标题、左栏、右栏中的命中全部加底色高亮。 */
+    private void applyEditorSearch() {
+        clearEditorSearchSpans();
+        if (!isEditorSearchOpen()) {
+            return;
+        }
+        String q = editorSearchEt == null ? "" : editorSearchEt.getText().toString().trim();
+        if (q.isEmpty()) {
+            editorMatchIndex = 0;
+            updateEditorSearchCount(0);
+            return;
+        }
+        String ql = q.toLowerCase(Locale.ROOT);
+        for (EditText f : visibleEditorFields()) {
+            Editable ed = f.getText();
+            if (ed == null) {
+                continue;
+            }
+            String text = ed.toString();
+            String lower = text.toLowerCase(Locale.ROOT);
+            int from = 0;
+            while (true) {
+                int i = lower.indexOf(ql, from);
+                if (i < 0) {
+                    break;
+                }
+                int e = i + ql.length();
+                if (e > text.length()) {
+                    break;
+                }
+                SearchHighlightSpan span = new SearchHighlightSpan(EDITOR_HL_BG);
+                ed.setSpan(span, i, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                editorMatches.add(new EditorMatch(f, i, e, span));
+                from = e;
+            }
+        }
+        if (editorMatches.isEmpty()) {
+            editorMatchIndex = 0;
+            updateEditorSearchCount(0);
+            return;
+        }
+        if (editorMatchIndex < 0 || editorMatchIndex >= editorMatches.size()) {
+            editorMatchIndex = 0;
+        }
+        focusEditorMatch(false);
+    }
+
+    /** 上一个 / 下一个：在当前笔记的命中处之间循环跳转，并把当前命中滚进视野。 */
+    private void jumpEditorMatch(int delta) {
+        int n = editorMatches.size();
+        if (n <= 0) {
+            return;
+        }
+        int next = (editorMatchIndex + delta) % n;
+        if (next < 0) {
+            next += n;
+        }
+        editorMatchIndex = next;
+        focusEditorMatch(true);
+    }
+
+    /** 给当前命中换更深的底色并更新计数。 */
+    private void focusEditorMatch(boolean scroll) {
+        if (editorCurrentSpan != null) {
+            for (EditText f : new EditText[]{titleEt, bodyLeft, bodyRight}) {
+                if (f == null) {
+                    continue;
+                }
+                Editable ed = f.getText();
+                if (ed != null) {
+                    ed.removeSpan(editorCurrentSpan);
+                }
+            }
+            editorCurrentSpan = null;
+        }
+        int n = editorMatches.size();
+        updateEditorSearchCount(n);
+        if (n == 0) {
+            return;
+        }
+        EditorMatch m = editorMatches.get(editorMatchIndex);
+        Editable ed = m.field.getText();
+        editorCurrentSpan = new SearchHighlightSpan(EDITOR_HL_CURRENT);
+        if (ed != null) {
+            ed.setSpan(editorCurrentSpan, m.start, m.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if (scroll) {
+            scrollEditorMatchIntoView(m);
+        }
+    }
+
+    private void updateEditorSearchCount(int count) {
+        if (editorSearchCount == null) {
+            return;
+        }
+        String q = editorSearchEt == null ? "" : editorSearchEt.getText().toString().trim();
+        boolean has = count > 0;
+        boolean searching = !q.isEmpty();
+        // 与首页一致：没输入关键词时不显示计数胶囊和上下跳转
+        editorSearchCount.setVisibility(searching ? View.VISIBLE : View.GONE);
+        if (!searching) {
+            editorSearchCount.setText("");
+            btnEditorSearchPrev.setVisibility(View.GONE);
+            btnEditorSearchNext.setVisibility(View.GONE);
+            return;
+        }
+        if (!has) {
+            // 没有命中：左侧一颗胶囊提示，不显示上下按钮
+            editorSearchCount.setText("没有匹配结果");
+            btnEditorSearchPrev.setVisibility(View.GONE);
+            btnEditorSearchNext.setVisibility(View.GONE);
+            return;
+        }
+        editorSearchCount.setText("第 " + (editorMatchIndex + 1) + " / " + count + " 处");
+        btnEditorSearchPrev.setVisibility(View.VISIBLE);
+        btnEditorSearchNext.setVisibility(View.VISIBLE);
+        btnEditorSearchPrev.setAlpha(1f);
+        btnEditorSearchNext.setAlpha(1f);
+    }
+
+    private void scrollEditorMatchIntoView(EditorMatch m) {
+        EditText f = m.field;
+        Layout layout = f.getLayout();
+        if (layout == null) {
+            return;
+        }
+        int line = layout.getLineForOffset(m.start);
+        int top = layout.getLineTop(line);
+        int bottom = layout.getLineBottom(line);
+        int viewH = f.getHeight() - f.getTotalPaddingTop() - f.getTotalPaddingBottom();
+        if (viewH <= 0) {
+            return;
+        }
+        int cur = f.getScrollY();
+        if (top >= cur && bottom <= cur + viewH) {
+            return;
+        }
+        int target = Math.max(0, top - viewH / 3);
+        f.scrollTo(0, target);
+    }
+
+    private static final class EditorMatch {
+        final EditText field;
+        final int start;
+        final int end;
+        final Object span;
+
+        EditorMatch(EditText field, int start, int end, Object span) {
+            this.field = field;
+            this.start = start;
+            this.end = end;
+            this.span = span;
+        }
     }
 
     // ---------- 阅读模式 / 撤销 ----------
@@ -2848,6 +3153,8 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (on) {
             exitFormatMode();
             hideImageCapsule();
+            // 阅读态隐藏标题栏，查找面板也一并收起
+            closeEditorSearch();
             // 阅读时隐藏底部胶囊，正文铺满底部
             dockHost.setVisibility(View.GONE);
             // 阅读时整个标题栏隐藏，正文框上移到标题栏最上沿
@@ -3006,6 +3313,11 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         store.touch(current);
         lastState = s;
         updateMeta();
+        // 撤销 / 恢复后正文被整体替换，查找高亮要重新标注
+        if (isEditorSearchOpen()) {
+            editorMatchIndex = 0;
+            applyEditorSearch();
+        }
     }
 
     // ---------- 双列合并快照（持久化，跨重启有效） ----------

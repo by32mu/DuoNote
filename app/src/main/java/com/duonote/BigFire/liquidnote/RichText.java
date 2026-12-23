@@ -53,6 +53,18 @@ public final class RichText {
         if (cs == null) {
             return "";
         }
+        if (cs instanceof Spanned) {
+            // 编辑页内查找的高亮只用于显示，不能写进笔记内容
+            Spanned src = (Spanned) cs;
+            SearchHighlightSpan[] marks = src.getSpans(0, src.length(), SearchHighlightSpan.class);
+            if (marks.length > 0) {
+                SpannableStringBuilder clean = new SpannableStringBuilder(src);
+                for (SearchHighlightSpan mark : marks) {
+                    clean.removeSpan(mark);
+                }
+                cs = clean;
+            }
+        }
         if (cs instanceof Spanned && hasFormatting(cs)) {
             try {
                 Spanned sp = (Spanned) cs;

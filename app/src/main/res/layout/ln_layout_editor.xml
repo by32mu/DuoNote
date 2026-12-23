@@ -76,6 +76,17 @@
             android:src="@drawable/ln_ic_share" />
 
         <ImageButton
+            android:id="@+id/btnEditorSearch"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/ln_bg_icon_orb"
+            android:contentDescription="搜索当前笔记"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ln_ic_search_liquid" />
+
+        <ImageButton
             android:id="@+id/btnAdd"
             android:layout_width="38dp"
             android:layout_height="38dp"
@@ -85,6 +96,81 @@
             android:padding="9dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ln_ic_add" />
+    </LinearLayout>
+
+    <!-- 编辑页内查找：点右上角搜索图标展开，与首页搜索一致（高亮 + 上一个 / 下一个） -->
+    <LinearLayout
+        android:id="@+id/editorSearchPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/editorSearchEt"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:background="@drawable/ln_bg_search"
+            android:drawableStart="@drawable/ln_ic_search"
+            android:drawablePadding="9dp"
+            android:drawableTint="@color/ln_text_hint"
+            android:hint="搜索当前笔记"
+            android:importantForAutofill="no"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/ln_text_hint"
+            android:textSize="13.5sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/editorSearchCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/ln_bg_chip"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="12.5sp"
+                android:visibility="gone" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btnEditorSearchPrev"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/ln_bg_chip"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="↑ 上一个"
+                android:textColor="@color/blue"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:id="@+id/btnEditorSearchNext"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/ln_bg_chip"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="下一个 ↓"
+                android:textColor="@color/blue"
+                android:textSize="12.5sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
