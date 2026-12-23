@@ -24,13 +24,13 @@
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/ln_bg_icon_orb"
             android:contentDescription="返回"
-            android:padding="11dp"
-            android:src="@drawable/ln_ic_back"
-            android:tint="@color/header_icon_black" />
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ln_ic_back_liquid" />
 
         <LinearLayout
             android:layout_width="0dp"

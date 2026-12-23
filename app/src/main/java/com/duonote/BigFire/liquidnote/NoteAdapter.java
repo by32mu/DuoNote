@@ -206,26 +206,34 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
             bindWriting(holder, n, checked, focused);
             return;
         }
-        applyGridMetrics(holder.itemView, position % 2);
+        applyGridMetrics(holder.itemView, holder.card, position % 2);
+        View card = holder.card != null ? holder.card : holder.itemView;
         holder.title.setText(highlight(n.displayTitle(), query));
-        String preview = previewFor(n, query);
+        // 宫格高度自适应内容：标题 1 行、正文最多 6 行；宫格预览保留正文自带换行
+        holder.preview.setMaxLines(grid ? 6 : 2);
+        String preview;
+        if (grid && (query == null || query.isEmpty())) {
+            preview = gridPreview(n);
+        } else {
+            preview = previewFor(n, query);
+        }
         holder.preview.setText(highlight(preview.isEmpty() ? "空白笔记" : preview, query));
         holder.preview.setVisibility(View.VISIBLE);
         holder.time.setText(n.publishAt > 0 ? Ui.dateOnly(n.publishAt) : Ui.noteTime(n.updatedAt));
         holder.count.setText(Ui.countText(n.body, n.draft));
         holder.check.setVisibility(selecting ? View.VISIBLE : View.GONE);
         holder.check.setImageResource(checked ? R.drawable.ln_ic_check_on : R.drawable.ln_ic_check_off);
-        holder.itemView.setBackgroundResource(checked || focused
+        card.setBackgroundResource(checked || focused
                 ? (liquidGlass ? R.drawable.ln_bg_liquid_card_sel : R.drawable.ln_bg_glass_card_sel)
                 : (liquidGlass ? R.drawable.ln_bg_liquid_card_ripple : R.drawable.ln_bg_glass_card_ripple));
-        holder.itemView.setOnClickListener(v -> {
+        card.setOnClickListener(v -> {
             if (selecting) {
                 toggle(holder, n);
             } else {
                 listener.onOpen(n);
             }
         });
-        holder.itemView.setOnLongClickListener(v -> {
+        card.setOnLongClickListener(v -> {
             if (!selecting) {
                 listener.onMenu(n, v);
             }
@@ -235,23 +243,28 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
 
     /**
      * 宫格模式：左列贴屏幕左边、右列贴屏幕右边，与列表模式左右边缘对齐；
-     * 两列中间保留 10dp 间距，内边距收窄、统一最小高度。
+     * 两列中间保留 10dp 间距，内边距收窄。
+     * 宫格每行 item 会被 GridLayoutManager 拉成同高，所以卡片本身包在透明外层里按内容自适应。
      */
-    private void applyGridMetrics(View itemView, int column) {
+    private void applyGridMetrics(View itemView, View card, int column) {
         float d = itemView.getResources().getDisplayMetrics().density;
         ViewGroup.LayoutParams raw = itemView.getLayoutParams();
         if (raw instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) raw;
-            int gap = grid ? (int) (5 * d) : 0;
-            lp.leftMargin = column == 1 ? gap : 0;
-            lp.rightMargin = column == 0 ? gap : 0;
+            // 瀑布流里卡片会按高度自动落到左右任一列，左右边距对称留出列间距
+            int gap = grid ? (int) (2.5 * d) : 0;
+            lp.leftMargin = gap;
+            lp.rightMargin = gap;
             lp.bottomMargin = (int) (10 * d);
             itemView.setLayoutParams(lp);
         }
+        if (card == null) {
+            card = itemView;
+        }
         int ph = (int) ((grid ? 14 : 18) * d);
         int pv = (int) (16 * d);
-        itemView.setPadding(ph, pv, ph, pv);
-        itemView.setMinimumHeight(grid ? (int) (132 * d) : 0);
+        card.setPadding(ph, pv, ph, pv);
+        card.setMinimumHeight(0);
     }
 
     /** 写作模式：参考图排版，头像/标题/日期 + 正文卡 + 标签 + 底部图标，数据与交互沿用双列笔记。 */
@@ -371,6 +384,37 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
         return any ? sp : text;
     }
 
+    /** 宫格预览：保留正文自带的换行，按正文里的行来显示，最多取前 6 行。 */
+    private static String gridPreview(NoteStore.Note n) {
+        String b = RichText.toPlain(n.body);
+        if (b.trim().isEmpty()) {
+            b = RichText.toPlain(n.draft);
+        }
+        b = b.replace("\r", "").trim();
+        if (b.isEmpty()) {
+            return "";
+        }
+        int lines = 0;
+        int pos = 0;
+        while (pos < b.length()) {
+            int nl = b.indexOf('\n', pos);
+            if (nl < 0) {
+                pos = b.length();
+                break;
+            }
+            pos = nl + 1;
+            lines++;
+            if (lines == 6) {
+                // 第 7 行还有内容时，在第 6 行末尾加省略号
+                if (pos < b.length()) {
+                    return b.substring(0, nl) + "…";
+                }
+                break;
+            }
+        }
+        return b;
+    }
+
     /** 搜索结果预览：开头预览里没有命中词时，从正文中截取包含命中词的片段。 */
     private static String previewFor(NoteStore.Note n, String q) {
         String p = n.preview();
@@ -478,6 +522,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
     }
 
     static class VH extends RecyclerView.ViewHolder {
+        /** 列表卡片本体：包在透明外层里，高度按内容自适应。 */
+        final View card;
         final TextView title;
         final TextView preview;
         final TextView time;
@@ -496,6 +542,7 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
 
         VH(@NonNull View itemView) {
             super(itemView);
+            card = itemView.findViewById(R.id.noteCard);
             title = itemView.findViewById(R.id.noteTitle);
             preview = itemView.findViewById(R.id.notePreview);
             time = itemView.findViewById(R.id.noteTime);

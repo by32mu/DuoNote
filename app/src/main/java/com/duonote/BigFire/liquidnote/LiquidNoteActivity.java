@@ -58,9 +58,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -179,6 +179,8 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private boolean writeSortDesc;
     /** 写作模式下滑动列表时临时收起底部胶囊。 */
     private boolean dockHiddenByScroll;
+    /** 首页（笔记 / 创作）处于搜索状态时隐藏底部胶囊。 */
+    private boolean dockHiddenBySearch;
     private View titleRow, listMetaRow, writeTopBar, writeTitle;
 
     /** 剪贴板识别：开关、提示条、当前候选文字与已处理过的文字（避免重复弹出）。 */
@@ -196,7 +198,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private EditText titleEt;
     private RuledEditText bodyLeft, bodyRight;
     private TextView editorMeta;
-    private ImageButton btnShare, btnAdd;
+    private ImageButton btnShare, btnAdd, btnBack;
     private ImageButton btnDockUndo, btnDockRedo;
     /** 保存状态文案，显示在标题栏副标题末尾。 */
     private String savedLabel = "";
@@ -467,6 +469,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (btnEditorSearch != null) {
             btnEditorSearch.setImageTintList(tint);
         }
+        if (btnBack != null) {
+            btnBack.setImageTintList(tint);
+        }
         if (btnDockUndo != null) {
             btnDockUndo.setImageTintList(tint);
         }
@@ -503,6 +508,61 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             writeSearch.setBackgroundResource(glass
                     ? R.drawable.ln_bg_liquid_search : R.drawable.ln_bg_search);
         }
+    }
+
+    /** 首页搜索状态变化：笔记 / 创作页点搜索时隐藏底部胶囊，退出搜索恢复。 */
+    private void updateDockForSearch() {
+        if (dockHost == null) {
+            return;
+        }
+        boolean searching = !inEditor
+                && (writingMode ? isWriteSearchActive() : isHomeSearchActive());
+        if (searching) {
+            if (!dockHiddenBySearch) {
+                dockHiddenBySearch = true;
+                dockHost.animate().cancel();
+                dockHost.setVisibility(View.GONE);
+            }
+        } else if (dockHiddenBySearch) {
+            dockHiddenBySearch = false;
+            if (!inEditor) {
+                dockHiddenByScroll = false;
+                dockHost.animate().cancel();
+                dockHost.setVisibility(View.VISIBLE);
+                dockHost.setAlpha(Math.max(0.2f, Math.min(1f, dockAlpha / 100f)));
+            }
+        }
+    }
+
+    /** 首页搜索是否处于搜索状态：输入框有焦点或已有关键词。 */
+    private boolean isHomeSearchActive() {
+        return searchEt != null && (searchEt.hasFocus() || !query.isEmpty());
+    }
+
+    /** 搜索状态中左侧图标换成叉号（可点击取消搜索），非搜索态恢复放大镜。 */
+    private void updateSearchIcon() {
+        if (searchEt == null) {
+            return;
+        }
+        int res = isHomeSearchActive() ? R.drawable.ln_ic_close_search : R.drawable.ln_ic_search;
+        searchEt.setCompoundDrawablesRelativeWithIntrinsicBounds(res, 0, 0, 0);
+        searchEt.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                getColor(R.color.ln_text_hint)));
+        updateDockForSearch();
+    }
+
+    /** 点搜索框左侧叉号：清空关键词、退出搜索并收起键盘。 */
+    private void exitHomeSearch() {
+        if (searchEt == null) {
+            return;
+        }
+        searchEt.setText("");
+        query = "";
+        searchIndex = 0;
+        searchEt.clearFocus();
+        hideKeyboard();
+        updateSearchIcon();
+        refreshList();
     }
 
     /**
@@ -679,8 +739,27 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             public void afterTextChanged(Editable s) {
                 query = s.toString().trim();
                 searchIndex = 0;
+                updateSearchIcon();
                 refreshList();
             }
+        });
+        // 搜索状态中左侧搜索标识变叉号，点叉号取消搜索
+        searchEt.setOnFocusChangeListener((v, hasFocus) -> updateSearchIcon());
+        searchEt.setOnTouchListener((v, event) -> {
+            if (isHomeSearchActive()) {
+                android.graphics.drawable.Drawable d = searchEt.getCompoundDrawablesRelative()[0];
+                int left = searchEt.getPaddingLeft();
+                int right = left + (d == null ? 0 : d.getBounds().width()) + 10;
+                boolean onIcon = event.getX() <= right;
+                if (onIcon) {
+                    if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                        exitHomeSearch();
+                        v.performClick();
+                    }
+                    return true;
+                }
+            }
+            return false;
         });
         writeSearch.setText(writeQuery);
         writeSearch.addTextChangedListener(new TextWatcher() {
@@ -696,6 +775,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             public void afterTextChanged(Editable s) {
                 writeQuery = s.toString().trim();
                 searchIndex = 0;
+                updateWriteSearchIcon();
                 refreshList();
             }
         });
@@ -724,16 +804,33 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         cloudChip.setOnClickListener(v -> showSettings());
 
         // 写作模式：标题旁的切换入口 + 参考图布局的顶栏
+        // listMetaRow 已并入 titleRow（云端未连接 + 宫格/列表切换移到右上角）
         titleRow = listScreen.findViewById(R.id.titleRow);
-        listMetaRow = listScreen.findViewById(R.id.listMetaRow);
         writeTopBar = listScreen.findViewById(R.id.writeTopBar);
         writeTitle = listScreen.findViewById(R.id.writeTitle);
         btnWriteSearch = listScreen.findViewById(R.id.btnWriteSearch);
         btnWriteSearch.setOnClickListener(v -> expandWriteSearch());
         writeSearch.setOnFocusChangeListener((v, hasFocus) -> {
+            updateWriteSearchIcon();
             if (!hasFocus && writeSearch.getText().toString().trim().isEmpty()) {
                 collapseWriteSearch();
             }
+        });
+        // 创作搜索状态中左侧放大镜变叉号，点叉号取消搜索
+        writeSearch.setOnTouchListener((v, event) -> {
+            if (isWriteSearchActive()) {
+                android.graphics.drawable.Drawable d = writeSearch.getCompoundDrawablesRelative()[0];
+                int right = writeSearch.getPaddingLeft()
+                        + (d == null ? 0 : d.getBounds().width()) + 10;
+                if (event.getX() <= right) {
+                    if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                        exitWriteSearch();
+                        v.performClick();
+                    }
+                    return true;
+                }
+            }
+            return false;
         });
         listScreen.findViewById(R.id.btnWriting).setOnClickListener(v -> setWritingMode(!writingMode));
         listScreen.findViewById(R.id.btnWriteBack).setOnClickListener(v -> setWritingMode(false));
@@ -744,6 +841,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         bodyRight = editorScreen.findViewById(R.id.bodyRight);
         editorMeta = editorScreen.findViewById(R.id.editorMeta);
         editorBar = editorScreen.findViewById(R.id.editorBar);
+        btnBack = editorScreen.findViewById(R.id.btnBack);
         btnShare = editorScreen.findViewById(R.id.btnShare);
         btnShare.setOnClickListener(v -> {
             if (inEditor && current != null) {
@@ -1177,7 +1275,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
 
     /** 写作模式下滑：底部胶囊淡出并隐藏，避免挡住正文。 */
     private void hideDockByScroll() {
-        if (dockHiddenByScroll || dockHost == null) {
+        if (dockHiddenByScroll || dockHiddenBySearch || dockHost == null) {
             return;
         }
         dockHiddenByScroll = true;
@@ -1191,6 +1289,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
 
     /** 上滑或回到顶部：底部胶囊恢复显示。 */
     private void showDockByScroll() {
+        if (dockHiddenBySearch) {
+            return;
+        }
         if (!dockHiddenByScroll || dockHost == null) {
             return;
         }
@@ -1735,12 +1836,17 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     /** 最近一次 WebDAV 操作结果，显示在设置状态行里，方便排查。 */
     private String davResult = "";
 
-    /** 列表 / 宫格切换：宫格为两列卡片；写作模式下固定单列纵向排版。 */
+    /** 列表 / 宫格切换：宫格为两列瀑布流（卡片按各自高度自适应，短卡片自动补位）；写作模式下固定单列纵向排版。 */
     private void applyViewMode() {
         adapter.setGrid(gridMode && !writingMode);
-        noteList.setLayoutManager(writingMode || !gridMode
-                ? new LinearLayoutManager(this)
-                : new GridLayoutManager(this, 2));
+        if (writingMode || !gridMode) {
+            noteList.setLayoutManager(new LinearLayoutManager(this));
+        } else {
+            StaggeredGridLayoutManager sgm =
+                    new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
+            sgm.setGapStrategy(StaggeredGridLayoutManager.GAP_HANDLING_NONE);
+            noteList.setLayoutManager(sgm);
+        }
         viewModeBtn.setImageResource(gridMode
                 ? R.drawable.ln_ic_view_list : R.drawable.ln_ic_view_grid);
     }
@@ -1792,6 +1898,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         btnWriteSearch.setVisibility(View.GONE);
         writeSearch.setVisibility(View.VISIBLE);
         writeSearch.requestFocus();
+        updateWriteSearchIcon();
         writeSearch.post(() -> {
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) {
@@ -1819,6 +1926,39 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         }
         btnWriteSearch.setVisibility(expanded ? View.GONE : View.VISIBLE);
         writeSearch.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        updateWriteSearchIcon();
+    }
+
+    /** 创作搜索是否处于搜索状态：输入框有焦点或已有关键词。 */
+    private boolean isWriteSearchActive() {
+        return writeSearch != null && (writeSearch.hasFocus() || !writeQuery.isEmpty());
+    }
+
+    /** 创作搜索状态中左侧图标换成叉号，非搜索态恢复放大镜。 */
+    private void updateWriteSearchIcon() {
+        if (writeSearch == null) {
+            return;
+        }
+        int res = isWriteSearchActive() ? R.drawable.ln_ic_close_search : R.drawable.ln_ic_search;
+        writeSearch.setCompoundDrawablesRelativeWithIntrinsicBounds(res, 0, 0, 0);
+        writeSearch.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                getColor(R.color.ln_text_hint)));
+        updateDockForSearch();
+    }
+
+    /** 点创作搜索框左侧叉号：清空关键词、退出搜索、收起输入框并收起键盘。 */
+    private void exitWriteSearch() {
+        if (writeSearch == null) {
+            return;
+        }
+        writeSearch.setText("");
+        writeQuery = "";
+        searchIndex = 0;
+        writeSearch.clearFocus();
+        hideKeyboard();
+        collapseWriteSearch();
+        updateWriteSearchIcon();
+        refreshList();
     }
 
     private void updateCloudChip() {
@@ -3429,6 +3569,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         // 编辑页胶囊：双列 / 阅读；列表页：加号(居中) / 双列 / 设置
         dockHost.setVisibility(View.VISIBLE);
         dockHiddenByScroll = false;
+        dockHiddenBySearch = false;
         dockHost.animate().cancel();
         applyDockAlpha();
         // 编辑页胶囊与选中文字的格式栏保持同样大小
@@ -3445,6 +3586,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             btnCloud.setVisibility(View.GONE);
             btnMore.setVisibility(View.GONE);
             hideClipBar();
+            updateDockForSearch();
             return;
         }
         btnDockUndo.setVisibility(View.GONE);
@@ -3456,6 +3598,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         btnCloud.setVisibility(View.VISIBLE);
         btnMore.setVisibility(View.GONE);
         checkClipboardNow();
+        updateDockForSearch();
     }
 
     // ---------- 选中文字格式栏 ----------
