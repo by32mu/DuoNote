@@ -33,6 +33,7 @@
             android:src="@drawable/ln_ic_back_liquid" />
 
         <LinearLayout
+            android:id="@+id/titleBlock"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -63,6 +64,27 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <!-- 查找时搜索框直接在标题位置展开 -->
+        <EditText
+            android:id="@+id/editorSearchEt"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginHorizontal="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/ln_bg_search"
+            android:drawableStart="@drawable/ln_ic_search_liquid20"
+            android:drawablePadding="9dp"
+            android:hint="搜索当前笔记"
+            android:importantForAutofill="no"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/ln_text_hint"
+            android:textSize="13.5sp"
+            android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btnShare"
@@ -106,24 +128,6 @@
         android:layout_marginTop="8dp"
         android:orientation="vertical"
         android:visibility="gone">
-
-        <EditText
-            android:id="@+id/editorSearchEt"
-            android:layout_width="match_parent"
-            android:layout_height="42dp"
-            android:background="@drawable/ln_bg_search"
-            android:drawableStart="@drawable/ln_ic_search"
-            android:drawablePadding="9dp"
-            android:drawableTint="@color/ln_text_hint"
-            android:hint="搜索当前笔记"
-            android:importantForAutofill="no"
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:maxLines="1"
-            android:paddingHorizontal="14dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/ln_text_hint"
-            android:textSize="13.5sp" />
 
         <LinearLayout
             android:layout_width="match_parent"

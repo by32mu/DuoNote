@@ -132,7 +132,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private int searchIndex;
     /** 编辑页内查找：右上角搜索图标、搜索面板、关键词计数与「上一个 / 下一个」。 */
     private ImageButton btnEditorSearch;
-    private View editorSearchPanel;
+    private View editorSearchPanel, titleBlock;
     private EditText editorSearchEt;
     private TextView editorSearchCount, btnEditorSearchPrev, btnEditorSearchNext;
     private final List<EditorMatch> editorMatches = new ArrayList<>();
@@ -469,6 +469,10 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (btnEditorSearch != null) {
             btnEditorSearch.setImageTintList(tint);
         }
+        if (editorSearchEt != null) {
+            // 搜索框左侧搜索标识：液态保留紫粉渐变，黑白皮肤统一单色
+            editorSearchEt.setCompoundDrawableTintList(skin == SKIN_SOLID ? solidTint : null);
+        }
         if (btnBack != null) {
             btnBack.setImageTintList(tint);
         }
@@ -508,15 +512,20 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             writeSearch.setBackgroundResource(glass
                     ? R.drawable.ln_bg_liquid_search : R.drawable.ln_bg_search);
         }
+        if (editorSearchEt != null) {
+            editorSearchEt.setBackgroundResource(glass
+                    ? R.drawable.ln_bg_liquid_search : R.drawable.ln_bg_search);
+        }
     }
 
-    /** 首页搜索状态变化：笔记 / 创作页点搜索时隐藏底部胶囊，退出搜索恢复。 */
+    /** 搜索状态变化：首页笔记 / 创作或编辑页点搜索时隐藏底部胶囊，退出搜索恢复。 */
     private void updateDockForSearch() {
         if (dockHost == null) {
             return;
         }
-        boolean searching = !inEditor
-                && (writingMode ? isWriteSearchActive() : isHomeSearchActive());
+        boolean searching = inEditor
+                ? isEditorSearchOpen()
+                : (writingMode ? isWriteSearchActive() : isHomeSearchActive());
         if (searching) {
             if (!dockHiddenBySearch) {
                 dockHiddenBySearch = true;
@@ -525,7 +534,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             }
         } else if (dockHiddenBySearch) {
             dockHiddenBySearch = false;
-            if (!inEditor) {
+            if (!inEditor || !reading) {
                 dockHiddenByScroll = false;
                 dockHost.animate().cancel();
                 dockHost.setVisibility(View.VISIBLE);
@@ -872,7 +881,9 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         // 编辑页内查找：右上角搜索图标（加号左边）展开面板
         btnEditorSearch = editorScreen.findViewById(R.id.btnEditorSearch);
         editorSearchPanel = editorScreen.findViewById(R.id.editorSearchPanel);
+        titleBlock = editorScreen.findViewById(R.id.titleBlock);
         editorSearchEt = editorScreen.findViewById(R.id.editorSearchEt);
+        applySearchSkin();
         editorSearchCount = editorScreen.findViewById(R.id.editorSearchCount);
         btnEditorSearchPrev = editorScreen.findViewById(R.id.btnEditorSearchPrev);
         btnEditorSearchNext = editorScreen.findViewById(R.id.btnEditorSearchNext);
@@ -3029,14 +3040,19 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     // ---------- 编辑页内查找 ----------
 
     private boolean isEditorSearchOpen() {
-        return editorSearchPanel != null && editorSearchPanel.getVisibility() == View.VISIBLE;
+        return editorSearchEt != null && editorSearchEt.getVisibility() == View.VISIBLE;
     }
 
     private void openEditorSearch() {
-        if (editorSearchPanel == null) {
+        if (editorSearchEt == null || titleBlock == null) {
             return;
         }
-        editorSearchPanel.setVisibility(View.VISIBLE);
+        // 搜索框直接在标题位置展开：隐藏标题块，搜索框占标题位
+        titleBlock.setVisibility(View.GONE);
+        editorSearchEt.setVisibility(View.VISIBLE);
+        if (editorSearchPanel != null) {
+            editorSearchPanel.setVisibility(View.GONE);
+        }
         // 搜索框展开时，右上角搜索标识变成叉号，再点一次取消搜索
         btnEditorSearch.setImageResource(R.drawable.ln_ic_close_liquid);
         editorSearchEt.requestFocus();
@@ -3048,6 +3064,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         });
         editorMatchIndex = 0;
         applyEditorSearch();
+        updateDockForSearch();
     }
 
     private void closeEditorSearch() {
@@ -3059,8 +3076,12 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             editorSearchPanel.setVisibility(View.GONE);
         }
         if (editorSearchEt != null) {
+            editorSearchEt.setVisibility(View.GONE);
             editorSearchEt.setText("");
             editorSearchEt.clearFocus();
+        }
+        if (titleBlock != null) {
+            titleBlock.setVisibility(View.VISIBLE);
         }
         if (btnEditorSearchPrev != null) {
             btnEditorSearchPrev.setAlpha(1f);
@@ -3068,6 +3089,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (btnEditorSearchNext != null) {
             btnEditorSearchNext.setAlpha(1f);
         }
+        updateDockForSearch();
     }
 
     /** 参与查找的输入框：标题 + 左栏 +（双列可见时）右栏。 */
@@ -3207,7 +3229,10 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         String q = editorSearchEt == null ? "" : editorSearchEt.getText().toString().trim();
         boolean has = count > 0;
         boolean searching = !q.isEmpty();
-        // 与首页一致：没输入关键词时不显示计数胶囊和上下跳转
+        // 有搜索词时才在标题栏下方显示计数胶囊与上下跳转
+        if (editorSearchPanel != null) {
+            editorSearchPanel.setVisibility(searching ? View.VISIBLE : View.GONE);
+        }
         editorSearchCount.setVisibility(searching ? View.VISIBLE : View.GONE);
         if (!searching) {
             editorSearchCount.setText("");
