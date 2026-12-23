@@ -2,6 +2,11 @@ package com.duonote.BigFire.liquidnote;
 
 import com.duonote.BigFire.R;
 
+import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
@@ -42,6 +48,10 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
     private boolean writing;
     /** 正常黑白皮肤：头像圆底跟随底部“+”按钮的柔和底色。 */
     private boolean solidSkin;
+    /** 当前搜索词：非空时标题 / 预览 / 正文里的命中词高亮。 */
+    private String query = "";
+    /** 上一个 / 下一个跳转到的结果位置；-1 表示不高亮当前结果。 */
+    private int focusPos = -1;
 
     private static final int TYPE_LIST = 0;
     private static final int TYPE_WRITING = 1;
@@ -89,10 +99,42 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
     public void submit(List<NoteStore.Note> notes) {
         items.clear();
         items.addAll(notes);
+        focusPos = -1;
         if (selecting) {
             selected.retainAll(ids());
         }
         notifyDataSetChanged();
+    }
+
+    /** 搜索词：用于卡片文字高亮。调用后由 submit 统一刷新列表。 */
+    public void setQuery(String q) {
+        query = q == null ? "" : q.trim();
+    }
+
+    /** 当前跳转到的搜索结果位置；-1 表示取消高亮。 */
+    public void setFocusPos(int pos) {
+        if (focusPos == pos) {
+            return;
+        }
+        int old = focusPos;
+        focusPos = pos;
+        if (old >= 0 && old < items.size()) {
+            notifyItemChanged(old);
+        }
+        if (pos >= 0 && pos < items.size()) {
+            notifyItemChanged(pos);
+        }
+    }
+
+    /** 多选分享：按列表当前顺序返回选中的笔记。 */
+    public List<NoteStore.Note> selectedNotesInOrder() {
+        List<NoteStore.Note> out = new ArrayList<>();
+        for (NoteStore.Note n : items) {
+            if (selected.contains(n.id)) {
+                out.add(n);
+            }
+        }
+        return out;
     }
 
     private Set<String> ids() {
@@ -159,20 +201,21 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
     public void onBindViewHolder(@NonNull VH holder, int position) {
         NoteStore.Note n = items.get(position);
         boolean checked = selected.contains(n.id);
+        boolean focused = position == focusPos;
         if (writing) {
-            bindWriting(holder, n, checked);
+            bindWriting(holder, n, checked, focused);
             return;
         }
         applyGridMetrics(holder.itemView, position % 2);
-        holder.title.setText(n.displayTitle());
-        String preview = n.preview();
-        holder.preview.setText(preview.isEmpty() ? "空白笔记" : preview);
+        holder.title.setText(highlight(n.displayTitle(), query));
+        String preview = previewFor(n, query);
+        holder.preview.setText(highlight(preview.isEmpty() ? "空白笔记" : preview, query));
         holder.preview.setVisibility(View.VISIBLE);
         holder.time.setText(n.publishAt > 0 ? Ui.dateOnly(n.publishAt) : Ui.noteTime(n.updatedAt));
         holder.count.setText(Ui.countText(n.body, n.draft));
         holder.check.setVisibility(selecting ? View.VISIBLE : View.GONE);
         holder.check.setImageResource(checked ? R.drawable.ln_ic_check_on : R.drawable.ln_ic_check_off);
-        holder.itemView.setBackgroundResource(checked
+        holder.itemView.setBackgroundResource(checked || focused
                 ? (liquidGlass ? R.drawable.ln_bg_liquid_card_sel : R.drawable.ln_bg_glass_card_sel)
                 : (liquidGlass ? R.drawable.ln_bg_liquid_card_ripple : R.drawable.ln_bg_glass_card_ripple));
         holder.itemView.setOnClickListener(v -> {
@@ -212,7 +255,7 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
     }
 
     /** 写作模式：参考图排版，头像/标题/日期 + 正文卡 + 标签 + 底部图标，数据与交互沿用双列笔记。 */
-    private void bindWriting(VH h, NoteStore.Note n, boolean checked) {
+    private void bindWriting(VH h, NoteStore.Note n, boolean checked, boolean focused) {
         float d = h.itemView.getResources().getDisplayMetrics().density;
         ViewGroup.LayoutParams raw = h.itemView.getLayoutParams();
         if (raw instanceof ViewGroup.MarginLayoutParams) {
@@ -238,7 +281,7 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
             }
         }
         bindAvatar(h, n);
-        h.wrTitle.setText(title);
+        h.wrTitle.setText(highlight(title, query));
         h.wrTime.setText(n.publishAt > 0 ? Ui.dateOnly(n.publishAt) : Ui.noteTime(n.updatedAt));
         String cat = n.category == null || n.category.trim().isEmpty()
                 ? "未分类" : n.category.trim();
@@ -247,8 +290,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
         if (body.isEmpty()) {
             body = RichText.toPlain(n.draft).trim();
         }
-        h.wrBody.setText(body.isEmpty() ? "暂无内容" : body);
-        h.wrBody.setBackgroundResource(checked
+        h.wrBody.setText(highlight(body.isEmpty() ? "暂无内容" : body, query));
+        h.wrBody.setBackgroundResource(checked || focused
                 ? (liquidGlass ? R.drawable.ln_bg_liquid_card_sel : R.drawable.ln_bg_glass_card_sel)
                 : (liquidGlass ? R.drawable.ln_bg_liquid_card_fill : R.drawable.ln_bg_glass_card));
         // 阅读浏览框按正文篇幅自适应：一两行时明显收缩，长文保留原来的卡片高度。
@@ -293,6 +336,64 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.VH> {
             }
             return true;
         });
+    }
+
+    /** 搜索高亮底色：主题蓝 33% 透明度。 */
+    private static final int HL_BG = 0x554E7CF6;
+
+    /** 搜索词高亮：命中处淡蓝底色 + 加粗，忽略大小写。 */
+    static CharSequence highlight(String text, String q) {
+        if (text == null || q == null || q.isEmpty() || text.isEmpty()) {
+            return text;
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        String ql = q.toLowerCase(Locale.ROOT);
+        if (ql.isEmpty()) {
+            return text;
+        }
+        SpannableString sp = new SpannableString(text);
+        int from = 0;
+        boolean any = false;
+        while (true) {
+            int i = lower.indexOf(ql, from);
+            if (i < 0) {
+                break;
+            }
+            int e = i + ql.length();
+            if (e > text.length()) {
+                break;
+            }
+            sp.setSpan(new BackgroundColorSpan(HL_BG), i, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(new StyleSpan(Typeface.BOLD), i, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            any = true;
+            from = e;
+        }
+        return any ? sp : text;
+    }
+
+    /** 搜索结果预览：开头预览里没有命中词时，从正文中截取包含命中词的片段。 */
+    private static String previewFor(NoteStore.Note n, String q) {
+        String p = n.preview();
+        if (q == null || q.isEmpty()) {
+            return p;
+        }
+        String ql = q.toLowerCase(Locale.ROOT);
+        if (p.toLowerCase(Locale.ROOT).contains(ql)) {
+            return p;
+        }
+        String[] sources = {RichText.toPlain(n.body), RichText.toPlain(n.draft)};
+        for (String src : sources) {
+            String flat = src.replace("\r", "").replace("\n", "  ").trim();
+            int i = flat.toLowerCase(Locale.ROOT).indexOf(ql);
+            if (i < 0) {
+                continue;
+            }
+            int start = Math.max(0, i - 12);
+            int end = Math.min(flat.length(), i + ql.length() + 44);
+            String piece = flat.substring(start, end).trim();
+            return (start > 0 ? "…" : "") + piece + (end < flat.length() ? "…" : "");
+        }
+        return p;
     }
 
     private static String initial(String title) {

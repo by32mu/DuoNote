@@ -156,6 +156,48 @@
         android:textColorHint="@color/ln_text_hint"
         android:textSize="13.5sp" />
 
+    <!-- 搜索结果栏：搜索词非空时显示，上一处 / 下一处跳转 -->
+    <LinearLayout
+        android:id="@+id/searchResultBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/searchCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnSearchPrev"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/ln_bg_chip"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="↑ 上一个"
+            android:textColor="@color/blue"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/btnSearchNext"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/ln_bg_chip"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="下一个 ↓"
+            android:textColor="@color/blue"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

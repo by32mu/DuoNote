@@ -123,8 +123,12 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
     private TextView sizeLabel;
     private boolean sizeMode;
     private final Runnable hideFormatRunnable = this::hideFormatIfCollapsed;
-    private TextView selCount, selAll, selDelete, selCancel;
+    private TextView selCount, selAll, selShare, selDelete, selCancel;
     private boolean selecting;
+    /** 搜索结果的「上一个 / 下一个」：结果栏、计数、按钮与当前位置。 */
+    private View searchResultBar;
+    private TextView searchCount, btnSearchPrev, btnSearchNext;
+    private int searchIndex;
 
     private View listScreen, editorScreen;
     private RecyclerView noteList;
@@ -410,6 +414,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         selectBar = findViewById(R.id.selectBar);
         selCount = findViewById(R.id.selCount);
         selAll = findViewById(R.id.selAll);
+        selShare = findViewById(R.id.selShare);
         selDelete = findViewById(R.id.selDelete);
         selCancel = findViewById(R.id.selCancel);
         selAll.setOnClickListener(v -> {
@@ -417,6 +422,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                 adapter.toggleSelectAll();
             }
         });
+        selShare.setOnClickListener(v -> shareSelected());
         selDelete.setOnClickListener(v -> confirmBatchDelete());
         selCancel.setOnClickListener(v -> exitSelection());
         imageBar = findViewById(R.id.imageBar);
@@ -658,6 +664,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             @Override
             public void afterTextChanged(Editable s) {
                 query = s.toString().trim();
+                searchIndex = 0;
                 refreshList();
             }
         });
@@ -674,8 +681,30 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
             @Override
             public void afterTextChanged(Editable s) {
                 writeQuery = s.toString().trim();
+                searchIndex = 0;
                 refreshList();
             }
+        });
+        searchResultBar = listScreen.findViewById(R.id.searchResultBar);
+        searchCount = listScreen.findViewById(R.id.searchCount);
+        btnSearchPrev = listScreen.findViewById(R.id.btnSearchPrev);
+        btnSearchNext = listScreen.findViewById(R.id.btnSearchNext);
+        btnSearchPrev.setOnClickListener(v -> jumpSearchResult(-1));
+        btnSearchNext.setOnClickListener(v -> jumpSearchResult(1));
+        // 输入法回车键：跳到下一个搜索结果
+        searchEt.setOnEditorActionListener((v, actionId, event) -> {
+            if (query.isEmpty()) {
+                return false;
+            }
+            jumpSearchResult(1);
+            return true;
+        });
+        writeSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (writeQuery.isEmpty()) {
+                return false;
+            }
+            jumpSearchResult(1);
+            return true;
         });
         cloudChip = listScreen.findViewById(R.id.cloudChip);
         cloudChip.setOnClickListener(v -> showSettings());
@@ -1156,6 +1185,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
                     ? Long.compare(publishTime(b), publishTime(a))
                     : Long.compare(publishTime(a), publishTime(b)));
         }
+        adapter.setQuery(active);
         adapter.submit(shown);
         boolean empty = shown.isEmpty();
         // 列表始终保留，空状态只叠在上面：否则空列表时收不到触摸，左右滑动无法切换
@@ -1164,7 +1194,62 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         if (emptyText != null) {
             emptyText.setText(active.isEmpty() ? getString(R.string.ln_empty_tip) : "没有找到匹配的笔记");
         }
+        updateSearchResultBar(shown.size(), active);
+        adapter.setFocusPos(!active.isEmpty() && searchIndex < shown.size() ? searchIndex : -1);
         updateCloudChip();
+    }
+
+    /** 搜索结果栏：搜索词非空时显示 “第 x / n 篇” 与上一个 / 下一个。 */
+    private void updateSearchResultBar(int count, String active) {
+        if (searchResultBar == null) {
+            return;
+        }
+        boolean searching = active != null && !active.isEmpty();
+        searchResultBar.setVisibility(searching ? View.VISIBLE : View.GONE);
+        if (!searching) {
+            searchIndex = 0;
+            return;
+        }
+        boolean has = count > 0;
+        if (!has) {
+            searchIndex = 0;
+            searchCount.setText("没有匹配结果");
+        } else {
+            if (searchIndex >= count) {
+                searchIndex = 0;
+            }
+            if (searchIndex < 0) {
+                searchIndex = count - 1;
+            }
+            searchCount.setText("第 " + (searchIndex + 1) + " / " + count + " 篇");
+        }
+        btnSearchPrev.setAlpha(has ? 1f : 0.35f);
+        btnSearchNext.setAlpha(has ? 1f : 0.35f);
+    }
+
+    /** 上一个 / 下一个：在过滤后的结果间循环跳转，并滚动到对应卡片。 */
+    private void jumpSearchResult(int delta) {
+        int n = adapter == null ? 0 : adapter.getItemCount();
+        if (n <= 0) {
+            return;
+        }
+        String active = writingMode ? writeQuery : query;
+        if (active == null || active.isEmpty()) {
+            return;
+        }
+        int next = (searchIndex + delta) % n;
+        if (next < 0) {
+            next += n;
+        }
+        searchIndex = next;
+        searchCount.setText("第 " + (searchIndex + 1) + " / " + n + " 篇");
+        adapter.setFocusPos(searchIndex);
+        RecyclerView.LayoutManager lm = noteList.getLayoutManager();
+        if (lm instanceof LinearLayoutManager) {
+            ((LinearLayoutManager) lm).scrollToPositionWithOffset(searchIndex, 0);
+        } else {
+            noteList.scrollToPosition(searchIndex);
+        }
     }
 
     // ---------- 分类 ----------
@@ -1607,6 +1692,7 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         }
         writingMode = on;
         uiPrefs.edit().putBoolean(KEY_WRITING, on).apply();
+        searchIndex = 0;
         if (on) {
             hideKeyboard();
         }
@@ -2079,8 +2165,8 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         refreshList();
     }
 
-    /** 长按菜单里的分享：把笔记正文（双列为合并后的文本）交给系统分享。 */
-    private void shareNote(NoteStore.Note note) {
+    /** 单篇分享用文本：双列合并为一段（不带「〔右栏对照〕」标记）。 */
+    private String shareText(NoteStore.Note note) {
         // 分享给别人时不要「〔右栏对照〕」标记；保留各自原有的换行，两栏之间只留一个换行
         String body = RichText.toPlain(note.body);
         String draft = RichText.toPlain(note.draft);
@@ -2094,6 +2180,12 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         } else {
             text = body + "\n" + draft;
         }
+        return text;
+    }
+
+    /** 长按菜单里的分享：把笔记正文（双列为合并后的文本）交给系统分享。 */
+    private void shareNote(NoteStore.Note note) {
+        String text = shareText(note);
         if (text.trim().isEmpty()) {
             return;
         }
@@ -2101,6 +2193,47 @@ public class LiquidNoteActivity extends BaseActivity implements NoteAdapter.List
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, note.displayTitle());
         send.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, "分享笔记"));
+    }
+
+    /** 多选分享：按列表顺序把选中的笔记拼成一条文本交给系统分享。 */
+    private void shareSelected() {
+        if (adapter == null) {
+            return;
+        }
+        List<NoteStore.Note> notes = adapter.selectedNotesInOrder();
+        if (notes.isEmpty()) {
+            return;
+        }
+        List<String> parts = new ArrayList<>();
+        for (NoteStore.Note n : notes) {
+            String text = shareText(n).trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+            // 只选了一篇时保持和单篇分享一致，不带标题；多篇时每篇前加【标题】
+            parts.add(notes.size() == 1 ? text : "【" + n.displayTitle() + "】\n" + text);
+        }
+        if (parts.isEmpty()) {
+            Toast.makeText(this, "选中的笔记没有可分享的文字", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) {
+                sb.append("\n\n——————————\n\n");
+            }
+            sb.append(parts.get(i));
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        if (notes.size() == 1) {
+            send.putExtra(Intent.EXTRA_SUBJECT, notes.get(0).displayTitle());
+        } else {
+            send.putExtra(Intent.EXTRA_SUBJECT, "分享 " + parts.size() + " 篇笔记");
+        }
+        send.putExtra(Intent.EXTRA_TEXT, sb.toString());
+        exitSelection();
         startActivity(Intent.createChooser(send, "分享笔记"));
     }
 
